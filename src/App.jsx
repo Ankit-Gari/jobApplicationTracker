@@ -9,8 +9,8 @@ import { fetchApps, insertApp, updateAppFields, deleteApp, saveStages } from './
    template runtime; this is a faithful React port using the same Modernist
    CSS classes/tokens (see design-system.css) and identical logic.
 
-   Data source: signed in → live Supabase data scoped to the user (RLS);
-   signed out → the SEED array below, shown as a labelled sample preview.
+   Signed out → a centered sign-in screen only. Signed in → live Supabase
+   data scoped to the user (RLS).
    ───────────────────────────────────────────────────────────────────────── */
 
 const STAGES = ['Applied', 'OA/Screening', 'R1', 'R2', 'HR', 'Decision']
@@ -53,37 +53,6 @@ function mkStages(reached, rejectAt, anchor) {
   })
 }
 
-function mk(o) {
-  return Object.assign({
-    id: newId(), oa: 'Not started', notes: '', action: 'Follow up',
-    stages: mkStages(o.reached || 0, o.rejectAt, o.anchor == null ? -20 : o.anchor),
-  }, o)
-}
-
-const SEED = [
-  mk({ company: 'Zeta Systems', role: 'SDE Intern', source: 'On-campus', status: 'Interview', ctc: '18.5', inhand: '1,05,000', stipend: '60,000', deadline: offset(1), action: 'R2 — system design, 11:00', oa: 'Done', reached: 3, anchor: -22, notes: 'Recruiter: Anita Rao. R1 was two DSA mediums + project deep dive.' }),
-  mk({ company: 'Nimbus Analytics', role: 'Data Analyst Intern', source: 'LinkedIn', status: 'OA/Screening', ctc: '12', inhand: '68,000', stipend: '40,000', deadline: offset(0), action: 'OA window closes tonight', oa: 'Scheduled', reached: 1, anchor: -9, notes: 'OA is 90 min, SQL + stats. Link in email from talent@nimbus.' }),
-  mk({ company: 'Harbour Fintech', role: 'Backend Intern', source: 'Referral', status: 'Interview', ctc: '22', inhand: '1,25,000', stipend: '75,000', deadline: offset(2), action: 'HR round call', oa: 'Done', reached: 4, anchor: -30, notes: 'Referred by Kabir (batch of 24). Asked about Kafka in R2.' }),
-  mk({ company: 'Orbit Retail', role: 'Product Analyst', source: 'Naukri', status: 'Applied', ctc: '9.5', inhand: '55,000', stipend: '25,000', deadline: offset(-1), action: 'Send follow-up email', reached: 0, anchor: -6 }),
-  mk({ company: 'Larkspur Labs', role: 'ML Intern', source: 'On-campus', status: 'OA/Screening', ctc: '16', inhand: '92,000', stipend: '55,000', deadline: offset(3), action: 'Mock test with placement cell', oa: 'Scheduled', reached: 1, anchor: -8, notes: 'Shortlist of 40 from CGPA cutoff 7.5.' }),
-  mk({ company: 'Vantage Cloud', role: 'SRE Intern', source: 'LinkedIn', status: 'Applied', ctc: '14', inhand: '80,000', stipend: '45,000', deadline: offset(4), action: 'Resume screen result expected', reached: 0, anchor: -4 }),
-  mk({ company: 'Peregrine Motors', role: 'Embedded Intern', source: 'On-campus', status: 'Interview', ctc: '11', inhand: '64,000', stipend: '35,000', deadline: offset(5), action: 'Technical round 1', oa: 'Done', reached: 2, anchor: -18, notes: 'Bring hardware project report.' }),
-  mk({ company: 'Cobalt Health', role: 'Frontend Intern', source: 'Referral', status: 'Offer', ctc: '15', inhand: '86,000', stipend: '50,000', deadline: offset(6), action: 'Accept/decline deadline', oa: 'Done', reached: 6, anchor: -40, notes: 'Offer letter received. Deadline to respond is firm.' }),
-  mk({ company: 'Ashgrove Consulting', role: 'Business Analyst', source: 'On-campus', status: 'OA/Screening', ctc: '13.5', inhand: '76,000', stipend: '42,000', deadline: offset(7), action: 'Case study submission', oa: 'Not started', reached: 1, anchor: -7 }),
-  mk({ company: 'Tessellate AI', role: 'Research Intern', source: 'Other', status: 'Applied', ctc: '20', inhand: '1,10,000', stipend: '70,000', deadline: offset(9), action: 'Statement of interest due', reached: 0, anchor: -3, notes: 'Cold email to Prof. Menon lab; mention NLP coursework.' }),
-  mk({ company: 'Ridgeline Bank', role: 'Quant Intern', source: 'Naukri', status: 'OA/Screening', ctc: '24', inhand: '1,40,000', stipend: '80,000', deadline: offset(11), action: 'Aptitude + probability OA', oa: 'Scheduled', reached: 1, anchor: -5 }),
-  mk({ company: 'Fernwood Media', role: 'Design Intern', source: 'LinkedIn', status: 'Applied', ctc: '8', inhand: '48,000', stipend: '22,000', deadline: offset(13), action: 'Portfolio review', reached: 0, anchor: -2 }),
-  mk({ company: 'Solstice Energy', role: 'Ops Intern', source: 'On-campus', status: 'Applied', ctc: '10', inhand: '58,000', stipend: '30,000', deadline: offset(15), action: 'Pre-placement talk', reached: 0, anchor: -2 }),
-  mk({ company: 'Kestrel Logistics', role: 'SDE Intern', source: 'Naukri', status: 'Interview', ctc: '13', inhand: '74,000', stipend: '40,000', deadline: offset(17), action: 'Manager round', oa: 'Done', reached: 3, anchor: -25 }),
-  mk({ company: 'Marlowe Games', role: 'Gameplay Intern', source: 'Other', status: 'Applied', ctc: '9', inhand: '52,000', stipend: '28,000', deadline: offset(20), action: 'Assignment build due', reached: 0, anchor: -1 }),
-  mk({ company: 'Auburn Textiles', role: 'Supply Chain Intern', source: 'On-campus', status: 'Offer', ctc: '7.5', inhand: '44,000', stipend: '20,000', deadline: offset(24), action: 'Confirm joining date', oa: 'Done', reached: 6, anchor: -45, notes: 'Backup offer. Lower package but close to home.' }),
-  mk({ company: 'Halcyon Payments', role: 'SDE Intern', source: 'LinkedIn', status: 'Rejected', ctc: '19', inhand: '1,08,000', stipend: '62,000', deadline: offset(-4), action: 'Closed', oa: 'Done', rejectAt: 3, anchor: -35, notes: 'R2 went badly — got stuck on the DP question. Revise interval problems.' }),
-  mk({ company: 'Bluecrest Pharma', role: 'QA Intern', source: 'Naukri', status: 'Rejected', ctc: '8.5', inhand: '50,000', stipend: '24,000', deadline: offset(-9), action: 'Closed', oa: 'Done', rejectAt: 1, anchor: -28, notes: 'OA cutoff not met.' }),
-  mk({ company: 'Thornton Aerospace', role: 'Mechanical Intern', source: 'On-campus', status: 'Rejected', ctc: '12.5', inhand: '70,000', stipend: '38,000', deadline: offset(-12), action: 'Closed', oa: 'Done', rejectAt: 4, anchor: -42, notes: 'HR round — no headcount for my branch this cycle.' }),
-  mk({ company: 'Wexford Media', role: 'Content Intern', source: 'Referral', status: 'Rejected', ctc: '6', inhand: '36,000', stipend: '18,000', deadline: offset(-16), action: 'Closed', oa: 'Not started', rejectAt: 0, anchor: -30, notes: 'Resume screen. Referral did not convert.' }),
-  mk({ company: 'Ironwood Robotics', role: 'CV Intern', source: 'LinkedIn', status: 'Rejected', ctc: '17', inhand: '96,000', stipend: '58,000', deadline: offset(-20), action: 'Closed', oa: 'Done', rejectAt: 2, anchor: -38 }),
-]
-
 // Component props (exposed as design-tool controls in the original).
 const PROPS = { upcomingLimit: 6, defaultView: 'dashboard', hideOffersFromActive: true }
 
@@ -95,23 +64,35 @@ function blank() {
 const iconProps = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }
 function MoonIcon() { return (<svg {...iconProps}><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>) }
 function SunIcon() { return (<svg {...iconProps}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>) }
+function GoogleIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style={{ flex: 'none' }}>
+      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.71-1.57 2.68-3.89 2.68-6.62Z" />
+      <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.81.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.34A9 9 0 0 0 9 18Z" />
+      <path fill="#FBBC05" d="M3.97 10.72A5.41 5.41 0 0 1 3.97 7.3V4.96H.96a9 9 0 0 0 0 8.1l3.01-2.34Z" />
+      <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.96l3.01 2.34C4.68 5.18 6.66 3.58 9 3.58Z" />
+    </svg>
+  )
+}
 
 export default function App() {
   const props = PROPS
   const [state, rawSet] = useState({
     view: props.defaultView || 'dashboard', selId: null,
-    fStatus: 'all', fSource: 'all', query: '', sortDir: 'asc', apps: SEED, draft: null,
+    fStatus: 'all', fSource: 'all', query: '', sortDir: 'asc', apps: [], draft: null,
   })
   // Mirror the original this.setState merge semantics (object OR updater fn).
   const setState = (p) => rawSet((s) => Object.assign({}, s, typeof p === 'function' ? p(s) : p))
 
   // ── auth / profile / theme state ────────────────────────────────────────
   const [session, setSession] = useState(null)
+  const [sessionChecked, setSessionChecked] = useState(false)
   const [rollNumber, setRollNumber] = useState(null)
   const [rollLoaded, setRollLoaded] = useState(false)
   const [editingRoll, setEditingRoll] = useState(false)
   const [rollDraft, setRollDraft] = useState('')
   const [dark, setDark] = useState(false)
+  const [signingIn, setSigningIn] = useState(false)
 
   const signedIn = !!session?.user
   const userId = session?.user?.id
@@ -122,13 +103,13 @@ export default function App() {
 
   // Track the auth session.
   useEffect(() => {
-    if (!supabase) return
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    if (!supabase) { setSessionChecked(true); return }
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setSessionChecked(true) })
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => sub.subscription.unsubscribe()
   }, [])
 
-  // Load the user's real data + profile on sign-in; fall back to sample on sign-out.
+  // Load the user's data + profile on sign-in; clear it all on sign-out.
   useEffect(() => {
     if (!supabase) return
     if (session?.user) {
@@ -143,8 +124,7 @@ export default function App() {
         })
       return () => { cancelled = true }
     }
-    // signed out → sample preview
-    setState({ apps: SEED, selId: null, draft: null })
+    setState({ apps: [], selId: null, draft: null })
     setRollNumber(null); setRollLoaded(false); setEditingRoll(false)
   }, [session]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -441,6 +421,50 @@ export default function App() {
     return vals
   }
 
+  // ── sign-in gate ───────────────────────────────────────────────────────
+  // No session yet (still checking), or checked and there's none: no dashboard,
+  // no sidebar, no data — just the gate. Only past this point does live data load.
+  if (!sessionChecked) {
+    return <div style={{ minHeight: '100vh', background: 'var(--color-bg)' }} />
+  }
+  if (!signedIn) {
+    const patternAlpha = dark ? 9 : 7
+    return (
+      <div style={{ position: 'relative', minHeight: '100vh', width: '100%', background: 'var(--color-bg)', color: 'var(--color-text)', fontFamily: 'var(--font-body)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '48px 24px', overflow: 'hidden' }}>
+
+        <div aria-hidden="true" style={{
+          position: 'absolute', inset: 0, pointerEvents: 'none', left: -75, top: 35,
+          backgroundImage: `linear-gradient(to right, color-mix(in srgb, var(--color-text) ${patternAlpha}%, transparent) 1px, transparent 1px),linear-gradient(to bottom, color-mix(in srgb, var(--color-text) ${patternAlpha}%, transparent) 1px, transparent 1px)`,
+          backgroundSize: '32px 32px', backgroundPosition: '-1px -1px',
+        }} />
+
+        <button
+          data-gate-theme-btn type="button" onClick={() => setDark((v) => !v)} title="Toggle theme"
+          style={{ position: 'absolute', top: 20, right: 20, zIndex: 2, display: 'flex', alignItems: 'center', gap: 8, height: 34, padding: '0 12px', background: 'transparent', border: '1px solid var(--color-divider)', borderRadius: 0, cursor: 'pointer', fontFamily: 'var(--font-heading)', fontWeight: 'var(--font-heading-weight)', fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'color-mix(in srgb, var(--color-text) 65%, transparent)' }}
+        >
+          <span>{dark ? 'Light' : 'Dark'}</span>
+        </button>
+
+        <div style={{ position: 'relative', width: '100%', maxWidth: 412, background: 'var(--color-surface)', border: '1px solid var(--color-divider)', boxShadow: 'var(--shadow-md)', padding: '40px 40px 36px', textAlign: 'left' }}>
+          <div style={{ width: 44, height: 4, background: 'var(--color-accent)', marginBottom: 24 }} />
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 38, lineHeight: 1.05, letterSpacing: '-0.025em', margin: 0 }}>Job Application Tracker</h1>
+          <p style={{ margin: '10px 0 0', fontSize: 15, lineHeight: 1.5, color: 'color-mix(in srgb, var(--color-text) 62%, transparent)' }}>Track your placement season applications.</p>
+          <hr style={{ height: 2, border: 0, background: 'var(--color-divider)', margin: '28px 0 24px' }} />
+          <button
+            data-gate-signin-btn type="button" disabled={!supabase}
+            title={supabase ? undefined : 'Supabase not configured'}
+            onClick={() => { setSigningIn(true); signIn() }}
+            style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', height: 52, padding: '0 16px', background: 'var(--color-bg)', color: 'var(--color-text)', border: '2px solid var(--color-text)', borderRadius: 0, cursor: 'pointer', fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 14, letterSpacing: '0.01em', textAlign: 'left' }}
+          >
+            <GoogleIcon />
+            <span>Sign in with Google</span>
+            <span style={{ marginLeft: 'auto', fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 600, opacity: signingIn ? 0.6 : 0 }}>Redirecting</span>
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   const vals = renderVals()
 
   // ── view ────────────────────────────────────────────────────────────────
@@ -462,29 +486,23 @@ export default function App() {
 
           <div data-profile style={{ borderTop: '2px solid var(--color-divider)', padding: '12px', display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              {signedIn ? (
-                <>
-                  <div title={profileName} style={{ fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{profileName}</div>
-                  {editingRoll ? (
-                    <input
-                      autoFocus className="input" value={rollDraft} placeholder="Roll number"
-                      onChange={(e) => setRollDraft(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') commitRoll(); else if (e.key === 'Escape') setEditingRoll(false) }}
-                      onBlur={commitRoll}
-                      style={{ minHeight: 26, fontSize: 11, marginTop: 4, padding: '3px 6px' }}
-                    />
-                  ) : rollNumber ? (
-                    <button onClick={startEditRoll} title="Edit roll number" style={{ display: 'block', marginTop: 2, background: 'none', border: 0, padding: 0, font: 'inherit', fontSize: 11, cursor: 'pointer', textAlign: 'left', color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}>{rollNumber}</button>
-                  ) : rollLoaded ? (
-                    <button onClick={startEditRoll} style={{ display: 'block', marginTop: 2, background: 'none', border: 0, padding: 0, font: 'inherit', fontSize: 11, cursor: 'pointer', textAlign: 'left', color: 'var(--color-accent)' }}>Add roll number</button>
-                  ) : (
-                    <div style={{ marginTop: 2, fontSize: 11, color: 'color-mix(in srgb, var(--color-text) 45%, transparent)' }}>…</div>
-                  )}
-                  <button onClick={signOut} style={{ display: 'block', marginTop: 5, background: 'none', border: 0, padding: 0, font: 'inherit', fontSize: 10, letterSpacing: '0.04em', textTransform: 'uppercase', cursor: 'pointer', textAlign: 'left', color: 'color-mix(in srgb, var(--color-text) 42%, transparent)' }}>Sign out</button>
-                </>
+              <div title={profileName} style={{ fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{profileName}</div>
+              {editingRoll ? (
+                <input
+                  autoFocus className="input" value={rollDraft} placeholder="Roll number"
+                  onChange={(e) => setRollDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') commitRoll(); else if (e.key === 'Escape') setEditingRoll(false) }}
+                  onBlur={commitRoll}
+                  style={{ minHeight: 26, fontSize: 11, marginTop: 4, padding: '3px 6px' }}
+                />
+              ) : rollNumber ? (
+                <button onClick={startEditRoll} title="Edit roll number" style={{ display: 'block', marginTop: 2, background: 'none', border: 0, padding: 0, font: 'inherit', fontSize: 11, cursor: 'pointer', textAlign: 'left', color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}>{rollNumber}</button>
+              ) : rollLoaded ? (
+                <button onClick={startEditRoll} style={{ display: 'block', marginTop: 2, background: 'none', border: 0, padding: 0, font: 'inherit', fontSize: 11, cursor: 'pointer', textAlign: 'left', color: 'var(--color-accent)' }}>Add roll number</button>
               ) : (
-                <button className="btn btn-secondary" onClick={signIn} disabled={!supabase} title={supabase ? 'Sign in with Google' : 'Supabase not configured'} style={{ width: '100%', justifyContent: 'flex-start', fontSize: 12 }}>Sign in with Google</button>
+                <div style={{ marginTop: 2, fontSize: 11, color: 'color-mix(in srgb, var(--color-text) 45%, transparent)' }}>…</div>
               )}
+              <button onClick={signOut} style={{ display: 'block', marginTop: 5, background: 'none', border: 0, padding: 0, font: 'inherit', fontSize: 10, letterSpacing: '0.04em', textTransform: 'uppercase', cursor: 'pointer', textAlign: 'left', color: 'color-mix(in srgb, var(--color-text) 42%, transparent)' }}>Sign out</button>
             </div>
             <button className="btn btn-icon btn-secondary" onClick={() => setDark((v) => !v)} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label="Toggle dark mode">
               {dark ? <SunIcon /> : <MoonIcon />}
@@ -494,12 +512,6 @@ export default function App() {
       </aside>
 
       <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        {!signedIn && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 24px', background: 'var(--color-accent-100)', borderBottom: '2px solid var(--color-divider)' }}>
-            <span className="tag tag-accent">SAMPLE DATA</span>
-            <span style={{ fontSize: 12, color: 'var(--color-accent-800)' }}>Example applications — sign in with Google to track your own.</span>
-          </div>
-        )}
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, padding: '20px 24px 16px', borderBottom: '2px solid var(--color-divider)' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <h3 style={{ margin: 0 }}>{vals.pageTitle}</h3>

@@ -7,6 +7,15 @@ html, body { margin: 0; }
 [data-side] { width: 216px; flex: none; }
 [data-detail] { width: 408px; flex: none; }
 
+/* Sign-in gate — ported from "AppTrack Sign In.dc.html". These buttons set
+   background/border/color inline (to match the design's outlined look, which
+   the shared .btn variants don't cover), so :hover/:active need !important to
+   win over the inline style's higher specificity. */
+[data-gate-theme-btn]:hover { border-color: var(--color-accent) !important; color: var(--color-accent) !important; }
+[data-gate-signin-btn]:hover { background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg)) !important; border-color: var(--color-accent) !important; color: var(--color-accent) !important; }
+[data-gate-signin-btn]:active { background: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg)) !important; }
+[data-gate-signin-btn]:disabled { opacity: 0.45; cursor: not-allowed; }
+
 @media (max-width: 900px) {
   [data-shell] { flex-direction: column; }
   [data-side] {
