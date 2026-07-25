@@ -1,16 +1,42 @@
-# React + Vite
+# AppTrack — Job Application Tracker
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A small tool for tracking job/internship applications during placement season. Built for personal use and shared with a few friends — not a public product.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Application pipeline with flexible interview rounds (add/rename stages per company, not locked to a fixed template)
+- Deadline-first dashboard — see what needs action soonest, at a glance
+- Rejected-applications view, tracking which round each rejection happened at
+- Dark mode
+- Google sign-in, with each user's data scoped to their own account
 
-## React Compiler
+## Tech Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Frontend:** Vite + React
+- **Backend:** Supabase (Postgres, Auth, Row Level Security)
+- **Hosting:** Render
 
-## Expanding the Oxlint configuration
+## Running Locally
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+1. Clone the repo
+   ```
+   git clone https://github.com/Ankit-Gari/jobApplicationTracker.git
+   cd jobApplicationTracker
+   ```
+2. Install dependencies
+   ```
+   npm install
+   ```
+3. Create a `.env.local` file in the project root with the following variables (get actual values from your own Supabase project — do not commit this file):
+   ```
+   VITE_SUPABASE_URL=your-project-url
+   VITE_SUPABASE_ANON_KEY=your-anon-key
+   ```
+4. Run the dev server
+   ```
+   npm run dev
+   ```
+
+## Note
+
+This is a personal project built for my own use and shared with a few friends. Not currently accepting external contributions.
