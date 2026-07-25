@@ -1,4 +1,4 @@
-# AppTrack — Job Application Tracker
+Job Application Tracker
 
 A small tool for tracking job/internship applications during placement season. Built for personal use and shared with a few friends — not a public product.
 
