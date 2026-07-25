@@ -1,0 +1,22 @@
+/* Layout shell for the Application Tracker — ported from the design's inline
+   <style> block. Design-system tokens/classes live in design-system.css. */
+html, body { margin: 0; }
+#root { min-height: 100vh; }
+
+[data-shell] { display: flex; align-items: stretch; min-height: 100vh; }
+[data-side] { width: 216px; flex: none; }
+[data-detail] { width: 408px; flex: none; }
+
+@media (max-width: 900px) {
+  [data-shell] { flex-direction: column; }
+  [data-side] {
+    width: auto; height: auto !important; position: static !important;
+    border-right: 0 !important; border-bottom: 2px solid var(--color-divider);
+  }
+  [data-nav] { flex-direction: row !important; overflow-x: auto; }
+  [data-detail] {
+    width: auto; border-left: 0 !important; border-top: 2px solid var(--color-divider);
+    height: auto !important; position: static !important;
+  }
+  [data-strip] { grid-template-columns: repeat(2, 1fr) !important; }
+}

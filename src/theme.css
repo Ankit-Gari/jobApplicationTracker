@@ -1,0 +1,20 @@
+/* Dark theme — overrides the Modernist token values when the root carries the
+   `.theme-dark` class. Keeps the red accent voice; flips the ground to ink.
+   Not persisted: the toggle only adds/removes this class at runtime. */
+:root.theme-dark {
+  --color-bg: #1a1918;
+  --color-surface: #262322;
+  --color-text: #f3f2f2;
+  --color-divider: color-mix(in srgb, #f3f2f2 32%, transparent);
+
+  /* Brighter accent steps read better on the dark ground (per readme guidance:
+     use a lighter step for accent text/pressed states on dark). */
+  --color-accent: #ff563c;
+  --color-accent-600: #ff7a63;
+  --color-accent-700: #ff9d8c;
+
+  /* Tinted fills (tags, the sample-data banner) read as a dark accent wash
+     with light text on the ink ground instead of the light-mode pink. */
+  --color-accent-100: color-mix(in srgb, #ff563c 20%, #1a1918);
+  --color-accent-800: #ffd7cd;
+}
