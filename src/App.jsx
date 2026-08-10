@@ -8,7 +8,7 @@ import ApplicationList from './views/ApplicationList'
 import ApplicationForm from './views/ApplicationForm'
 import DemoLanding from './views/DemoLanding'
 import Settings from './views/Settings'
-import Placeholder from './views/Placeholder'
+import ParseInput from './views/ParseInput'
 
 /* ─────────────────────────────────────────────────────────────────────────
    AppTrack — job application tracker.
@@ -56,7 +56,7 @@ function AppRoutes() {
           <Route path="/applications/:id" element={<ApplicationList mode="all" />} />
           <Route path="/applications/:id/edit" element={<ApplicationForm />} />
           <Route path="/rejected" element={<ApplicationList mode="rejected" />} />
-          <Route path="/parse" element={<Placeholder title="Parse a message" sub="Paste-to-parse" feature="F5 lands in Phase 2" />} />
+          <Route path="/parse" element={<ParseInput />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>

@@ -112,6 +112,39 @@ export function draftToApp(draft) {
   })
 }
 
+/* ── IST datetime helpers (deadline_at is a timestamptz; the app thinks in
+   Asia/Kolkata wall-clock per F10) ─────────────────────────────────────────── */
+
+const IST_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hour12: false,
+})
+
+function istParts(iso) {
+  const parts = IST_FMT.formatToParts(new Date(iso))
+  const g = (t) => parts.find((p) => p.type === t)?.value
+  return { y: g('year'), mo: g('month'), d: g('day'), h: g('hour') === '24' ? '00' : g('hour'), mi: g('minute') }
+}
+
+/** ISO → IST calendar date "YYYY-MM-DD" (for the legacy `deadline` date column). */
+export function istDateOf(iso) {
+  if (!iso) return ''
+  const { y, mo, d } = istParts(iso)
+  return `${y}-${mo}-${d}`
+}
+
+/** ISO → value for <input type="datetime-local">, in IST wall-clock. */
+export function isoToIstInput(iso) {
+  if (!iso) return ''
+  const { y, mo, d, h, mi } = istParts(iso)
+  return `${y}-${mo}-${d}T${h}:${mi}`
+}
+
+/** datetime-local value (IST wall-clock) → ISO string. */
+export function istInputToIso(v) {
+  return v ? new Date(v + ':00+05:30').toISOString() : null
+}
+
 let uid = 100
 // UUIDs for runtime-created rows so local ids match the Supabase primary keys
 // (falls back to a counter where crypto is unavailable).

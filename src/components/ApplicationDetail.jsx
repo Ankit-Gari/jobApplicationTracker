@@ -87,6 +87,12 @@ export default function ApplicationDetail({ sel, onClose }) {
           <div style={{ fontSize: 13, color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}>{sel.role}</div>
         </div>
         <button className="btn btn-secondary" onClick={onEditSel}>Edit</button>
+        {sel.rawSourceId && (
+          <button className="btn btn-secondary" data-reparse title="Re-run extraction on the original pasted message (F9)"
+            onClick={() => navigate(`/parse?source=${sel.rawSourceId}&app=${sel.id}`)}>
+            Re-parse
+          </button>
+        )}
         <button className="btn btn-icon btn-secondary" onClick={onClose}>✕</button>
       </div>
 

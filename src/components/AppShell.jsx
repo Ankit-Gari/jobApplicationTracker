@@ -42,6 +42,7 @@ export default function AppShell() {
     ['/dashboard', 'Dashboard', active.length, isDash],
     ['/applications', 'All Applications', apps.length, isAll],
     ['/rejected', 'Rejected', rejected.length, isRejected],
+    ['/parse', 'Paste & Parse', '✨', path === '/parse'],
     ['/applications/new', 'Add New', '+', isForm],
     ['/settings', 'Settings', '', path === '/settings'],
   ]

@@ -45,6 +45,19 @@ const FIELD_TO_DB = {
   action: (v) => ['action', v || null],
   oa: (v) => ['oa_status', v || null],
   notes: (v) => ['notes', v || null],
+  // Extraction-era columns (F6/F8/F11)
+  deadlineAt: (v) => ['deadline_at', v || null],
+  ctcRawText: (v) => ['ctc_raw_text', v || null],
+  stipendRawText: (v) => ['stipend_raw_text', v || null],
+  cgpaCutoff: (v) => ['cgpa_cutoff', parseNum(v)],
+  tenthCutoff: (v) => ['tenth_cutoff', parseNum(v)],
+  twelfthCutoff: (v) => ['twelfth_cutoff', parseNum(v)],
+  eligibleBranches: (v) => ['eligible_branches', v && v.length ? v : null],
+  applyPortalUrl: (v) => ['apply_portal_url', v || null],
+  jdUrl: (v) => ['jd_url', v || null],
+  eligibilityStatus: (v) => ['eligibility_status', v || 'unknown'],
+  eligibilityReasons: (v) => ['eligibility_reasons', v || []],
+  rawSourceId: (v) => ['raw_source_id', v || null],
 }
 
 function patchToDb(patch) {
@@ -91,6 +104,16 @@ function rowToApp(row) {
     stipend: toNum(row.stipend),
     ctcRawText: row.ctc_raw_text || '',
     stipendRawText: row.stipend_raw_text || '',
+    deadlineAt: row.deadline_at || null,
+    cgpaCutoff: toNum(row.cgpa_cutoff),
+    tenthCutoff: toNum(row.tenth_cutoff),
+    twelfthCutoff: toNum(row.twelfth_cutoff),
+    eligibleBranches: row.eligible_branches || null,
+    applyPortalUrl: row.apply_portal_url || '',
+    jdUrl: row.jd_url || '',
+    eligibilityStatus: row.eligibility_status || 'unknown',
+    eligibilityReasons: row.eligibility_reasons || [],
+    rawSourceId: row.raw_source_id || null,
     deadline: row.deadline || '',
     action: row.action || '',
     oa: row.oa_status || 'Not started',
@@ -167,6 +190,18 @@ export async function upsertProfile(userId, p) {
 
 export function upsertRollNumber(userId, rollNumber) {
   return supabase.from('profiles').upsert({ id: userId, roll_number: rollNumber })
+}
+
+// ── extraction (F5/F6) ─────────────────────────────────────────────────────
+// Calls the parse-message Edge Function. Pass { rawText } for a fresh parse or
+// { rawSourceId } for an F9 re-parse of stored text. The Gemini key lives
+// server-side only — this is a plain authenticated invoke.
+export async function parseMessage({ rawText, rawSourceId }) {
+  const { data, error } = await supabase.functions.invoke('parse-message', {
+    body: rawText != null ? { raw_text: rawText } : { raw_source_id: rawSourceId },
+  })
+  if (error) throw error
+  return data
 }
 
 // ── reads ──────────────────────────────────────────────────────────────────
