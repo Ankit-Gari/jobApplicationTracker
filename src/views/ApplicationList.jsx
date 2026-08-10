@@ -117,7 +117,7 @@ export default function ApplicationList({ mode }) {
                 <tr key={i} onClick={r.onClick} style={r.rowStyle}>
                   <td style={{ fontWeight: 600 }}>{r.company} <EligibilityBadge compact status={r.eligibilityStatus} reasons={r.eligibilityReasons} /></td>
                   <td>{r.role}</td>
-                  <td><span style={r.pillStyle}>{r.cell3}</span></td>
+                  <td><span style={r.pillStyle}>{r.cell3}</span>{!isRej && r.currentStage ? <span data-stage-badge style={{ display: 'block', fontSize: 10, color: MUTED, marginTop: 2 }}>@ {r.currentStage}</span> : null}</td>
                   <td style={r.sourceCellStyle}>{r.source}</td>
                   <td style={r.moneyCellStyle}>{r.money}</td>
                   <td style={r.dueStyle}>{r.dateLabel}</td>

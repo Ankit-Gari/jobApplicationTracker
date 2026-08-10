@@ -4,7 +4,8 @@ import { useAppData } from '../state/AppDataContext'
 import { parseMessage } from '../db'
 import PageHeader from '../components/PageHeader'
 import MoneyInput from '../components/MoneyInput'
-import { MUTED, mkStages, newId, istDateOf, isoToIstInput, istInputToIso } from '../lib/ui'
+import { MUTED, newId, istDateOf, isoToIstInput, istInputToIso } from '../lib/ui'
+import { DEFAULT_SELECTED, buildStagesFromTemplate } from '../lib/stages'
 import { computeEligibility } from '../lib/eligibility'
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -200,7 +201,7 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
     const created = Object.assign({
       id: newId(), source: 'On-campus', status: 'Applied', inhand: null,
       action: 'Apply', oa: 'Not started',
-      stages: mkStages(0, null, 0),
+      stages: buildStagesFromTemplate(DEFAULT_SELECTED),
     }, fields)
     setState((s) => ({ apps: [created].concat(s.apps), selId: created.id, draft: null }))
     persistInsert(created)

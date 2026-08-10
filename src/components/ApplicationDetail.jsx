@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
-import { fmt, offset, pillStyle, newId, appToDraft, formatCtc, formatInHand, formatStipend } from '../lib/ui'
+import { fmt, offset, pillStyle, appToDraft, formatCtc, formatInHand, formatStipend, isoToIstInput, istInputToIso } from '../lib/ui'
+import { newStage, withStatus } from '../lib/stages'
 import { EligibilityPanel } from './EligibilityBadge'
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -36,13 +37,14 @@ export default function ApplicationDetail({ sel, onClose }) {
 
   function onAdvance() {
     patchStages(sel.id, function (arr) {
+      // withStatus stamps status_changed_at on the stages that actually
+      // transition — F14's funnel reads those timestamps.
+      const now = new Date().toISOString()
       const out = arr.map(function (st, i) {
-        if (i <= curIdx) return Object.assign({}, st, { status: 'cleared', date: st.date || offset(0) })
-        if (i === nextIdx) return Object.assign({}, st, { status: 'in-progress', date: st.date || offset(0) })
+        if (i <= curIdx) return Object.assign({}, withStatus(st, 'cleared', now), { date: st.date || offset(0) })
+        if (i === nextIdx) return Object.assign({}, withStatus(st, 'in-progress', now), { date: offset(0) })
         return st
       })
-      if (curIdx >= 0) out[curIdx].date = out[curIdx].date || offset(0)
-      out[nextIdx].date = offset(0)
       setTimeout(function () { syncStatus(sel.id, out) }, 0)
       return out
     })
@@ -53,25 +55,45 @@ export default function ApplicationDetail({ sel, onClose }) {
     const fill = st.status === 'cleared' ? 'var(--color-text)' : st.status === 'in-progress' ? 'var(--color-accent)' : st.status === 'rejected' ? 'var(--color-accent-700)' : 'transparent'
     return {
       id: st.id, label: st.label, date: st.date, status: st.status,
+      scheduledAt: st.scheduledAt, timeConfirmed: !!st.timeConfirmed,
+      // Non-blocking F13 prompt: a round without a date gets no reminders.
+      noDateHint: !st.scheduledAt && (st.status === 'upcoming' || st.status === 'in-progress') && i > 0 && !isLast,
       markerStyle: { width: 14, height: 14, flex: 'none', marginTop: 10, background: fill, border: '2px solid ' + (st.status === 'upcoming' ? 'var(--color-divider)' : fill) },
       lineStyle: { display: isLast ? 'none' : 'block', width: 2, flex: 1, background: 'var(--color-divider)' },
       labelStyle: { flex: 1, minHeight: 32, fontSize: 14, fontFamily: 'var(--font-heading)', fontWeight: 800, background: 'transparent', borderColor: 'transparent', padding: '4px 6px', color: st.status === 'rejected' ? 'var(--color-accent-700)' : 'var(--color-text)' },
       addWrapStyle: { display: 'inline-flex' },
       removeWrapStyle: { display: isLast || i === 0 ? 'none' : 'inline-flex' },
+      moveUpStyle: { display: i === 0 || i === stages.length - 1 || i === 1 ? 'none' : 'inline-flex' },
+      moveDownStyle: { display: i === 0 || i >= stages.length - 2 ? 'none' : 'inline-flex' },
       onLabel: function (e) { const v = e.target.value; patchStages(sel.id, function (arr) { arr[i] = Object.assign({}, arr[i], { label: v }); return arr }) },
       onDate: function (e) { const v = e.target.value; patchStages(sel.id, function (arr) { arr[i] = Object.assign({}, arr[i], { date: v }); return arr }) },
       onStatus: function (e) {
         const v = e.target.value
         patchStages(sel.id, function (arr) {
-          arr[i] = Object.assign({}, arr[i], { status: v, date: arr[i].date || (v === 'upcoming' ? '' : offset(0)) })
+          // withStatus stamps status_changed_at — never set status directly.
+          arr[i] = Object.assign({}, withStatus(arr[i], v), { date: arr[i].date || (v === 'upcoming' ? '' : offset(0)) })
           setTimeout(function () { syncStatus(sel.id, arr) }, 0)
           return arr
         })
       },
+      onScheduled: function (e) {
+        const iso = istInputToIso(e.target.value)
+        patchStages(sel.id, function (arr) { arr[i] = Object.assign({}, arr[i], { scheduledAt: iso, timeConfirmed: iso ? arr[i].timeConfirmed : false }); return arr })
+      },
+      onTimeConfirmed: function (e) {
+        const v = e.target.checked
+        patchStages(sel.id, function (arr) { arr[i] = Object.assign({}, arr[i], { timeConfirmed: v }); return arr })
+      },
+      onMoveUp: function () {
+        patchStages(sel.id, function (arr) { const t = arr[i - 1]; arr[i - 1] = arr[i]; arr[i] = t; return arr })
+      },
+      onMoveDown: function () {
+        patchStages(sel.id, function (arr) { const t = arr[i + 1]; arr[i + 1] = arr[i]; arr[i] = t; return arr })
+      },
       onAdd: function () {
         patchStages(sel.id, function (arr) {
           const at = isLast ? arr.length - 1 : i + 1
-          arr.splice(at, 0, { id: newId(), label: 'New round', date: '', status: 'upcoming' })
+          arr.splice(at, 0, newStage('New round'))
           return arr
         })
       },
@@ -152,8 +174,23 @@ export default function ApplicationDetail({ sel, onClose }) {
                     <option value="cleared">Cleared</option>
                     <option value="rejected">Rejected here</option>
                   </select>
+                  <span style={s.moveUpStyle}><button className="btn btn-ghost" onClick={s.onMoveUp} title="Move round up" style={{ fontSize: 12 }}>↑</button></span>
+                  <span style={s.moveDownStyle}><button className="btn btn-ghost" onClick={s.onMoveDown} title="Move round down" style={{ fontSize: 12 }}>↓</button></span>
                   <span style={s.removeWrapStyle}><button className="btn btn-ghost" onClick={s.onRemove} title="Remove this round" style={{ fontSize: 13 }}>✕</button></span>
                 </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <input className="input" type="datetime-local" data-scheduled value={isoToIstInput(s.scheduledAt)} onChange={s.onScheduled}
+                    title="When this round is scheduled (IST)" style={{ width: 176, minHeight: 28, fontSize: 11 }} />
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'color-mix(in srgb, var(--color-text) 60%, transparent)', cursor: 'pointer' }}>
+                    <input type="checkbox" data-time-confirmed checked={s.timeConfirmed} onChange={s.onTimeConfirmed} disabled={!s.scheduledAt} />
+                    exact time known
+                  </label>
+                </div>
+                {s.noDateHint && (
+                  <div data-no-date-hint style={{ fontSize: 11, color: '#b8860b' }}>
+                    No date set for this round — you won't be reminded about it.
+                  </div>
+                )}
               </div>
             </div>
           ))}

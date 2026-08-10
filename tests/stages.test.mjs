@@ -1,0 +1,67 @@
+// F13 — status_changed_at discipline. Run: node --test tests/
+//
+// F14's funnel and response-time metrics read status_changed_at, so the
+// invariant is strict: EVERY status transition stamps it; a non-transition
+// never does; template stages carry their creation time (NOT NULL column).
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { newStage, withStatus, buildStagesFromTemplate, TEMPLATE_ROUNDS, DEFAULT_SELECTED } from '../src/lib/stages.js'
+
+const STATUSES = ['upcoming', 'in-progress', 'cleared', 'rejected']
+
+test('every distinct status transition updates status_changed_at', () => {
+  for (const from of STATUSES) {
+    for (const to of STATUSES) {
+      if (from === to) continue
+      const s = { ...newStage('R1'), status: from, statusChangedAt: '2026-01-01T00:00:00.000Z' }
+      const out = withStatus(s, to, '2026-08-11T10:00:00.000Z')
+      assert.equal(out.status, to, `${from}→${to} sets status`)
+      assert.equal(out.statusChangedAt, '2026-08-11T10:00:00.000Z', `${from}→${to} stamps timestamp`)
+    }
+  }
+})
+
+test('a no-op status "change" preserves the existing timestamp', () => {
+  for (const st of STATUSES) {
+    const s = { ...newStage('R1'), status: st, statusChangedAt: '2026-01-01T00:00:00.000Z' }
+    const out = withStatus(s, st, '2026-08-11T10:00:00.000Z')
+    assert.equal(out.statusChangedAt, '2026-01-01T00:00:00.000Z', `${st}→${st} must not restamp`)
+  }
+})
+
+test('withStatus does not mutate its input', () => {
+  const s = { ...newStage('R1'), status: 'upcoming', statusChangedAt: 'T0' }
+  withStatus(s, 'cleared', 'T1')
+  assert.equal(s.status, 'upcoming')
+  assert.equal(s.statusChangedAt, 'T0')
+})
+
+test('new stages carry a creation timestamp (column is NOT NULL)', () => {
+  const s = newStage('OA 1')
+  assert.ok(s.statusChangedAt, 'statusChangedAt set at creation')
+  assert.ok(!Number.isNaN(Date.parse(s.statusChangedAt)))
+})
+
+test('template: Applied first (cleared), Decision last, chosen rounds between, in canonical order', () => {
+  const stages = buildStagesFromTemplate(['Interview Round 2', 'OA 1', 'Interview Round 1'])
+  assert.deepEqual(stages.map((s) => s.label), ['Applied', 'OA 1', 'Interview Round 1', 'Interview Round 2', 'Decision'])
+  assert.equal(stages[0].status, 'cleared')
+  assert.ok(stages.every((s) => s.statusChangedAt))
+})
+
+test('template: single-interview company works', () => {
+  const stages = buildStagesFromTemplate(['Interview Round 1'])
+  assert.deepEqual(stages.map((s) => s.label), ['Applied', 'Interview Round 1', 'Decision'])
+})
+
+test('template: OA → 2 technical → 1 HR shape is expressible (3 middle rounds)', () => {
+  const stages = buildStagesFromTemplate(['OA 1', 'Interview Round 1', 'Interview Round 2', 'Interview Round 3'])
+  assert.equal(stages.length, 6) // Applied + 4 + Decision — rename freely after
+})
+
+test('interviews cap at 5 in the template list', () => {
+  assert.equal(TEMPLATE_ROUNDS.filter((r) => r.startsWith('Interview')).length, 5)
+  assert.equal(TEMPLATE_ROUNDS.filter((r) => r.startsWith('OA')).length, 3)
+  assert.ok(DEFAULT_SELECTED.every((r) => TEMPLATE_ROUNDS.includes(r)))
+})

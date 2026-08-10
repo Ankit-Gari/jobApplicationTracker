@@ -167,6 +167,13 @@ export function blank() {
 
 // Shared row shape for the dashboard's "active applications" table and the
 // All/Rejected list. `onClick` differs per caller, so it's passed in.
+export function currentStageLabel(a) {
+  const st = a.stages || []
+  const active = st.filter((s) => s.status !== 'upcoming')
+  const cur = active[active.length - 1]
+  return cur ? cur.label : (st[0] ? st[0].label : '')
+}
+
 export function rowFor(a, selId, onClick, extra) {
   const d = daysTo(a.deadline)
   const closed = a.status === 'Rejected' || a.status === 'Offer'
@@ -174,6 +181,7 @@ export function rowFor(a, selId, onClick, extra) {
   return Object.assign({
     company: a.company, role: a.role, status: a.status, source: a.source,
     eligibilityStatus: a.eligibilityStatus, eligibilityReasons: a.eligibilityReasons,
+    currentStage: currentStageLabel(a),
     ctc: formatCtc(a.ctc, a.ctcRawText),
     money: formatCtc(a.ctc, a.ctcRawText) + ' / ' + formatInHand(a.inhand),
     dateLabel: fmt(a.deadline),

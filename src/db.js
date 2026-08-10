@@ -84,6 +84,13 @@ function stagesToRows(appId, stages) {
     stage_date: s.date || null,
     status: appStageStatusToDb(s.status),
     sort_order: i,
+    scheduled_at: s.scheduledAt || null,
+    time_confirmed: !!s.timeConfirmed,
+    // Persistence is delete+insert, so this MUST come from the model — using
+    // the column default here would stamp now() on untouched stages and
+    // falsify F14's transition history.
+    status_changed_at: s.statusChangedAt || new Date().toISOString(),
+    calendar_event_id: s.calendarEventId || null,
   }))
 }
 
@@ -91,7 +98,13 @@ function rowToApp(row) {
   const stages = (row.application_stages || [])
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order)
-    .map((s) => ({ id: s.id, label: s.label, date: s.stage_date || '', status: dbStageStatusToApp(s.status) }))
+    .map((s) => ({
+      id: s.id, label: s.label, date: s.stage_date || '', status: dbStageStatusToApp(s.status),
+      scheduledAt: s.scheduled_at || null,
+      timeConfirmed: !!s.time_confirmed,
+      statusChangedAt: s.status_changed_at || null,
+      calendarEventId: s.calendar_event_id || null,
+    }))
   return {
     id: row.id,
     company: row.company || '',
