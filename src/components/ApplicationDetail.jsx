@@ -11,7 +11,7 @@ import { EligibilityPanel } from './EligibilityBadge'
    ───────────────────────────────────────────────────────────────────────── */
 
 export default function ApplicationDetail({ sel, onClose }) {
-  const { setState, patchApp, patchStages, syncStatus } = useAppData()
+  const { setState, patchApp, patchStages, syncStatus, calendarSyncStage } = useAppData()
   const navigate = useNavigate()
 
   const stages = sel.stages
@@ -78,11 +78,15 @@ export default function ApplicationDetail({ sel, onClose }) {
       },
       onScheduled: function (e) {
         const iso = istInputToIso(e.target.value)
-        patchStages(sel.id, function (arr) { arr[i] = Object.assign({}, arr[i], { scheduledAt: iso, timeConfirmed: iso ? arr[i].timeConfirmed : false }); return arr })
+        let updated
+        patchStages(sel.id, function (arr) { updated = Object.assign({}, arr[i], { scheduledAt: iso, timeConfirmed: iso ? arr[i].timeConfirmed : false }); arr[i] = updated; return arr })
+        if (updated && updated.scheduledAt) calendarSyncStage(sel.id, updated)
       },
       onTimeConfirmed: function (e) {
         const v = e.target.checked
-        patchStages(sel.id, function (arr) { arr[i] = Object.assign({}, arr[i], { timeConfirmed: v }); return arr })
+        let updated
+        patchStages(sel.id, function (arr) { updated = Object.assign({}, arr[i], { timeConfirmed: v }); arr[i] = updated; return arr })
+        if (updated && updated.scheduledAt) calendarSyncStage(sel.id, updated)
       },
       onMoveUp: function () {
         patchStages(sel.id, function (arr) { const t = arr[i - 1]; arr[i - 1] = arr[i]; arr[i] = t; return arr })

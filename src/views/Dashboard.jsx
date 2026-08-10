@@ -5,6 +5,7 @@ import PageHeader from '../components/PageHeader'
 import { profileCompleteness } from '../lib/profile'
 import { EligibilityBadge } from '../components/EligibilityBadge'
 import DeadlinesPanel from '../components/DeadlinesPanel'
+import { collectDeadlines, relativeTime } from '../lib/deadlines'
 import { PILL, PROPS, rowFor } from '../lib/ui'
 
 /* Route: /dashboard — the old `view: 'dashboard'`. */
@@ -19,6 +20,12 @@ export default function Dashboard() {
   const incomplete = rollLoaded && !isDemo && profileCompleteness(profile) < 5
   const showProfilePrompt = incomplete && !promptDismissed
   function dismissPrompt() { sessionStorage.setItem('profilePromptDismissed', '1'); setPromptDismissed(true) }
+
+  // F16.8: in-app nudge for anything due within 48 hours, dismissible per session.
+  const [dueDismissed, setDueDismissed] = useState(() => sessionStorage.getItem('dueSoonDismissed') === '1')
+  const dueSoon = collectDeadlines(state.apps, { withinDays: 2 })
+  const showDueBanner = dueSoon.length > 0 && !dueDismissed
+  function dismissDue() { sessionStorage.setItem('dueSoonDismissed', '1'); setDueDismissed(true) }
 
   const apps = state.apps
   const count = (st) => apps.filter((a) => a.status === st).length
@@ -53,6 +60,15 @@ export default function Dashboard() {
               <Link to="/settings" style={{ color: 'var(--color-accent)', fontWeight: 700 }}>Go to Settings</Link>
             </span>
             <button onClick={dismissPrompt} title="Dismiss" style={{ background: 'none', border: 0, cursor: 'pointer', font: 'inherit', fontSize: 14 }}>✕</button>
+          </div>
+        )}
+
+        {showDueBanner && (
+          <div data-due-banner style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', background: 'var(--color-accent)', color: 'var(--color-bg)', fontSize: 13, fontWeight: 600 }}>
+            <span style={{ flex: 1 }}>
+              ⏰ Due within 48 hours: {dueSoon.slice(0, 3).map((d) => `${d.app.company} (${d.kind === 'registration' ? 'register' : d.what} in ${relativeTime(d.at)})`).join(' — ')}
+            </span>
+            <button onClick={dismissDue} style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', font: 'inherit', fontSize: 14 }}>✕</button>
           </div>
         )}
 

@@ -20,7 +20,7 @@ import { computeEligibility } from '../lib/eligibility'
 const AMBER = '#b8860b'
 
 export default function ParseInput() {
-  const { state, setState, isDemo, showToast, persistInsert, persistUpdate, profile } = useAppData()
+  const { state, setState, isDemo, showToast, persistInsert, persistUpdate, profile, calendarSyncApp } = useAppData()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const reparseSourceId = params.get('source')
@@ -74,7 +74,7 @@ export default function ParseInput() {
         reparseAppId={reparseAppId}
         onBack={() => { setStep('input'); setResult(null); setParseError(null) }}
         parseError={parseError}
-        ctx={{ state, setState, isDemo, showToast, persistInsert, persistUpdate, profile, navigate }}
+        ctx={{ state, setState, isDemo, showToast, persistInsert, persistUpdate, profile, navigate, calendarSyncApp }}
       />
     )
   }
@@ -124,7 +124,7 @@ export default function ParseInput() {
 /* ── F8 review screen ────────────────────────────────────────────────────── */
 
 function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseError, ctx }) {
-  const { setState, persistInsert, persistUpdate, navigate, showToast, isDemo, profile } = ctx
+  const { setState, persistInsert, persistUpdate, navigate, showToast, isDemo, profile, calendarSyncApp } = ctx
   const data = result?.data || {}
   const flags = result?.flags || {}
 
@@ -194,6 +194,7 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
       // F9: apply the re-parse to the existing application.
       setState((s) => ({ apps: s.apps.map((a) => (a.id === reparseAppId ? Object.assign({}, a, fields) : a)), selId: reparseAppId }))
       persistUpdate(reparseAppId, fields)
+      calendarSyncApp(Object.assign({ id: reparseAppId }, fields))
       navigate('/applications/' + reparseAppId)
       return
     }
@@ -205,6 +206,7 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
     }, fields)
     setState((s) => ({ apps: [created].concat(s.apps), selId: created.id, draft: null }))
     persistInsert(created)
+    calendarSyncApp(created)
     // persistInsert toasts "read-only" itself in demo mode — don't claim a
     // save happened over the top of that.
     if (!isDemo) showToast('Saved — review its pipeline stages when rounds are announced.')

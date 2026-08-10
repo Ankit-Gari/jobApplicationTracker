@@ -18,6 +18,7 @@ import { MoonIcon, SunIcon } from './icons'
 export default function AppShell() {
   const {
     state, setState, profileName, signOut, dark, setDark,
+    calSync, calNeedsReconnect, connectCalendar,
     rollNumber, rollLoaded, editingRoll, setEditingRoll, rollDraft, setRollDraft,
     startEditRoll, commitRoll,
   } = useAppData()
@@ -58,6 +59,12 @@ export default function AppShell() {
     <>
     <DemoBanner />
     <Toast />
+    {calSync && calNeedsReconnect && (
+      <div data-cal-reconnect style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 16px', background: '#fbedd2', color: '#77500f', fontSize: 13, fontWeight: 600 }}>
+        <span style={{ flex: 1 }}>Google Calendar is disconnected — events are not syncing.</span>
+        <button className="btn btn-secondary" style={{ fontSize: 12 }} onClick={connectCalendar}>Reconnect Google Calendar</button>
+      </div>
+    )}
     <div data-shell style={{ background: 'var(--color-bg)', color: 'var(--color-text)', fontFamily: 'var(--font-body)', fontSize: 15 }}>
 
       <aside data-side style={{ borderRight: '2px solid var(--color-divider)', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column', padding: '16px 0' }}>

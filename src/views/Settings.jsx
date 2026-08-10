@@ -17,7 +17,7 @@ function numOrNull(v) {
 }
 
 export default function Settings() {
-  const { profile, saveProfile, showToast } = useAppData()
+  const { profile, saveProfile, showToast, calSync, setCalendarSync, calNeedsReconnect, connectCalendar, isDemo } = useAppData()
 
   const [d, setD] = useState({ rollNumber: '', cgpa: '', tenthPercent: '', twelfthPercent: '', branch: '', branchAliases: [], gradYear: '', activeBacklogs: '0' })
   const [aliasInput, setAliasInput] = useState('')
@@ -169,6 +169,24 @@ export default function Settings() {
 
         <div style={{ display: 'flex', gap: 10, paddingTop: 12, borderTop: '2px solid var(--color-divider)' }}>
           <button className="btn btn-primary" onClick={onSave} disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+        </div>
+
+        <div data-cal-settings style={{ border: '2px solid var(--color-divider)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-accent)' }}>Google Calendar sync</div>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+            <input type="checkbox" data-cal-toggle checked={calSync} disabled={isDemo} onChange={(e) => setCalendarSync(e.target.checked)} />
+            Sync registration deadlines and scheduled rounds to Google Calendar
+          </label>
+          <span style={{ fontSize: 12, color: MUTED }}>
+            Deadlines get 24h + 2h reminders. Rounds get a 24h reminder, plus 2h when the exact time is confirmed.
+            {isDemo ? ' (Disabled in demo mode.)' : ''}
+          </span>
+          {calSync && calNeedsReconnect && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 12, color: '#77500f', fontWeight: 600 }}>Calendar access has expired.</span>
+              <button className="btn btn-secondary" style={{ fontSize: 12 }} onClick={connectCalendar}>Reconnect Google Calendar</button>
+            </div>
+          )}
         </div>
       </div>
     </>

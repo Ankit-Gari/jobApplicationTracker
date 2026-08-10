@@ -4,10 +4,15 @@ import { computeEligibility } from '../lib/eligibility'
 import { supabase } from '../supabaseClient'
 import {
   fetchApps, insertApp, updateAppFields, deleteApp, saveStages,
-  getSession, onAuthStateChange, signInWithGoogle, signOutUser,
+  getSession, onAuthStateChange, signInWithGoogle, signInWithGoogleCalendar, signOutUser,
   fetchProfile, upsertProfile, upsertRollNumber,
   DEMO_USER_ID, signInAsDemo,
 } from '../db'
+import {
+  CALENDAR_SCOPES, storeProviderToken, getProviderToken,
+  calendarEnabled as calEnabledStored, setCalendarEnabled as setCalEnabledStored,
+  buildDeadlineEvent, buildStageEvent, upsertEvent, deleteEvent,
+} from '../lib/calendar'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Single source of truth for everything the views share: the auth session,
@@ -134,6 +139,8 @@ export function AppDataProvider({ children }) {
   function persistDelete(id) {
     if (!signedIn) return
     if (isDemo) { demoWriteBlocked(); return }
+    // F16: a deleted application takes its calendar events with it.
+    calendarRemoveApp(state.apps.find((a) => a.id === id))
     deleteApp(id).catch((err) => console.error('deleteApp', err))
   }
   function persistStages(id, stages) {
@@ -177,6 +184,64 @@ export function AppDataProvider({ children }) {
     recomputeAllEligibility(p)
     showToast('Profile saved')
     return true
+  }
+
+  // ── F16 Google Calendar sync ─────────────────────────────────────────────
+  const [calSync, setCalSyncState] = useState(calEnabledStored())
+  const [calNeedsReconnect, setCalNeedsReconnect] = useState(false)
+
+  // Capture the short-lived Google token right after an OAuth redirect.
+  useEffect(() => {
+    if (session?.provider_token) {
+      storeProviderToken(session.provider_token)
+      setCalNeedsReconnect(false)
+    }
+  }, [session])
+
+  function connectCalendar() { signInWithGoogleCalendar(CALENDAR_SCOPES) }
+  function setCalendarSync(on) {
+    setCalEnabledStored(on)
+    setCalSyncState(on)
+    // Enabling without a usable token → straight into the consent flow.
+    if (on && !getProviderToken()) connectCalendar()
+  }
+  function noteCalFailure(r) {
+    if (!r.ok && (r.reason === 'no-token' || r.reason === 'expired')) setCalNeedsReconnect(true)
+    return r
+  }
+
+  /** Deadline event for one application: create or update via stored id. */
+  async function calendarSyncApp(app) {
+    if (!calSync || isDemo || !app?.deadlineAt) return
+    try {
+      const r = noteCalFailure(await upsertEvent(app.calendarEventId, buildDeadlineEvent(app)))
+      if (r.ok && r.id && r.id !== app.calendarEventId) {
+        setState((s) => ({ apps: s.apps.map((a) => (a.id === app.id ? Object.assign({}, a, { calendarEventId: r.id }) : a)) }))
+        updateAppFields(app.id, { calendarEventId: r.id }).catch(() => {})
+      }
+    } catch (err) { console.error('calendarSyncApp', err) }
+  }
+
+  /** Event for one scheduled round — separate per stage, so editing one
+      round's time never disturbs another's. */
+  async function calendarSyncStage(appId, stage) {
+    const app = state.apps.find((a) => a.id === appId)
+    if (!calSync || isDemo || !app || !stage?.scheduledAt) return
+    try {
+      const r = noteCalFailure(await upsertEvent(stage.calendarEventId, buildStageEvent(app, stage)))
+      if (r.ok && r.id && r.id !== stage.calendarEventId) {
+        patchStages(appId, (arr) => arr.map((s) => (s.id === stage.id ? Object.assign({}, s, { calendarEventId: r.id }) : s)))
+      }
+    } catch (err) { console.error('calendarSyncStage', err) }
+  }
+
+  /** Delete every event tied to an application (delete / withdrawal). */
+  async function calendarRemoveApp(app) {
+    if (isDemo || !app) return
+    try {
+      await deleteEvent(app.calendarEventId)
+      for (const s of app.stages || []) await deleteEvent(s.calendarEventId)
+    } catch (err) { console.error('calendarRemoveApp', err) }
   }
 
   function signIn() { signInWithGoogle() }
@@ -226,6 +291,8 @@ export function AppDataProvider({ children }) {
       status = li >= 2 ? 'Interview' : li === 1 ? 'OA/Screening' : 'Applied'
     }
     patchApp(id, { status: status })
+    // F16: withdrawal/rejection removes the application's calendar events.
+    if (status === 'Rejected') calendarRemoveApp(state.apps.find((a) => a.id === id))
   }
 
   const value = {
@@ -234,6 +301,8 @@ export function AppDataProvider({ children }) {
     isDemo, demoSignIn, exitDemo,
     toast, showToast,
     profile, saveProfile, recomputeAllEligibility,
+    calSync, setCalendarSync, calNeedsReconnect, connectCalendar,
+    calendarSyncApp, calendarSyncStage,
     supabaseReady: !!supabase,
     dark, setDark,
     rollNumber, rollLoaded, editingRoll, setEditingRoll, rollDraft, setRollDraft,

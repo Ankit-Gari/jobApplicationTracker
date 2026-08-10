@@ -58,6 +58,7 @@ const FIELD_TO_DB = {
   eligibilityStatus: (v) => ['eligibility_status', v || 'unknown'],
   eligibilityReasons: (v) => ['eligibility_reasons', v || []],
   rawSourceId: (v) => ['raw_source_id', v || null],
+  calendarEventId: (v) => ['calendar_event_id', v || null],
 }
 
 function patchToDb(patch) {
@@ -127,6 +128,7 @@ function rowToApp(row) {
     eligibilityStatus: row.eligibility_status || 'unknown',
     eligibilityReasons: row.eligibility_reasons || [],
     rawSourceId: row.raw_source_id || null,
+    calendarEventId: row.calendar_event_id || null,
     deadline: row.deadline || '',
     action: row.action || '',
     oa: row.oa_status || 'Not started',
@@ -142,6 +144,19 @@ export function getSession() { return supabase.auth.getSession() }
 export function onAuthStateChange(cb) { return supabase.auth.onAuthStateChange(cb) }
 export function signInWithGoogle() {
   return supabase?.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })
+}
+// F16: OAuth run that also asks for Calendar access (incremental consent —
+// plain sign-in stays scopeless so ordinary users never see the calendar ask).
+// access_type=offline + prompt=consent make Google return provider tokens.
+export function signInWithGoogleCalendar(scopes) {
+  return supabase?.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: window.location.origin,
+      scopes,
+      queryParams: { access_type: 'offline', prompt: 'consent' },
+    },
+  })
 }
 export function signOutUser() { return supabase?.auth.signOut() }
 
