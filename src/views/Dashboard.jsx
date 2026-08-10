@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
 import { profileCompleteness } from '../lib/profile'
+import { EligibilityBadge } from '../components/EligibilityBadge'
 import { PILL, PROPS, daysTo, rowFor } from '../lib/ui'
 
 /* Route: /dashboard — the old `view: 'dashboard'`. */
@@ -115,7 +116,7 @@ export default function Dashboard() {
               <tbody>
                 {activeRows.map((r, i) => (
                   <tr key={i} onClick={r.onClick} style={r.rowStyle}>
-                    <td style={{ fontWeight: 600 }}>{r.company}</td>
+                    <td style={{ fontWeight: 600 }}>{r.company} <EligibilityBadge compact status={r.eligibilityStatus} reasons={r.eligibilityReasons} /></td>
                     <td>{r.role}</td>
                     <td><span style={r.pillStyle}>{r.status}</span></td>
                     <td>{r.ctc}</td>

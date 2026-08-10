@@ -5,6 +5,7 @@ import { parseMessage } from '../db'
 import PageHeader from '../components/PageHeader'
 import MoneyInput from '../components/MoneyInput'
 import { MUTED, mkStages, newId, istDateOf, isoToIstInput, istInputToIso } from '../lib/ui'
+import { computeEligibility } from '../lib/eligibility'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Route: /parse — F5 paste-to-parse plus the F8 review screen, as two steps
@@ -18,7 +19,7 @@ import { MUTED, mkStages, newId, istDateOf, isoToIstInput, istInputToIso } from 
 const AMBER = '#b8860b'
 
 export default function ParseInput() {
-  const { state, setState, isDemo, showToast, persistInsert, persistUpdate, userId } = useAppData()
+  const { state, setState, isDemo, showToast, persistInsert, persistUpdate, profile } = useAppData()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const reparseSourceId = params.get('source')
@@ -72,7 +73,7 @@ export default function ParseInput() {
         reparseAppId={reparseAppId}
         onBack={() => { setStep('input'); setResult(null); setParseError(null) }}
         parseError={parseError}
-        ctx={{ state, setState, isDemo, showToast, persistInsert, persistUpdate, userId, navigate }}
+        ctx={{ state, setState, isDemo, showToast, persistInsert, persistUpdate, profile, navigate }}
       />
     )
   }
@@ -122,7 +123,7 @@ export default function ParseInput() {
 /* ── F8 review screen ────────────────────────────────────────────────────── */
 
 function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseError, ctx }) {
-  const { setState, persistInsert, persistUpdate, navigate, showToast, isDemo } = ctx
+  const { setState, persistInsert, persistUpdate, navigate, showToast, isDemo, profile } = ctx
   const data = result?.data || {}
   const flags = result?.flags || {}
 
@@ -183,6 +184,10 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
       notes: d.notes,
       rawSourceId: result?.raw_source_id ?? null,
     }
+    // F11: verdict computed at save time against the current profile.
+    const elig = computeEligibility(fields, profile)
+    fields.eligibilityStatus = elig.status
+    fields.eligibilityReasons = elig.reasons
 
     if (reparseAppId) {
       // F9: apply the re-parse to the existing application.
@@ -195,7 +200,6 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
     const created = Object.assign({
       id: newId(), source: 'On-campus', status: 'Applied', inhand: null,
       action: 'Apply', oa: 'Not started',
-      eligibilityStatus: 'unknown', eligibilityReasons: [],
       stages: mkStages(0, null, 0),
     }, fields)
     setState((s) => ({ apps: [created].concat(s.apps), selId: created.id, draft: null }))

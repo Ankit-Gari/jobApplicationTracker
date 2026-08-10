@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { AppDataContext } from './AppDataContext'
+import { computeEligibility } from '../lib/eligibility'
 import { supabase } from '../supabaseClient'
 import {
   fetchApps, insertApp, updateAppFields, deleteApp, saveStages,
@@ -146,11 +147,26 @@ export function AppDataProvider({ children }) {
     }, 600)
   }
 
-  // F11 hook (wired in Phase E): recompute eligibility for every application
-  // against the current profile and persist the changed verdicts. Deliberately
-  // a no-op until the eligibility engine exists — F12 calls it on profile save
-  // so the trigger point is already in place.
-  function recomputeAllEligibility() {}
+  // F11: recompute eligibility for every application against the (possibly
+  // just-saved) profile and persist changed verdicts. Called on profile save;
+  // per-application recompute happens at save/re-parse time in the review flow.
+  function recomputeAllEligibility(nextProfile) {
+    const p = nextProfile ?? profile
+    const changed = state.apps
+      .map((a) => ({ a, r: computeEligibility(a, p) }))
+      .filter(({ a, r }) => r.status !== a.eligibilityStatus
+        || JSON.stringify(r.reasons) !== JSON.stringify(a.eligibilityReasons))
+    if (!changed.length) return
+    setState((s) => ({
+      apps: s.apps.map((x) => {
+        const hit = changed.find((c) => c.a.id === x.id)
+        return hit ? Object.assign({}, x, { eligibilityStatus: hit.r.status, eligibilityReasons: hit.r.reasons }) : x
+      }),
+    }))
+    for (const { a, r } of changed) {
+      persistUpdate(a.id, { eligibilityStatus: r.status, eligibilityReasons: r.reasons })
+    }
+  }
 
   async function saveProfile(p) {
     if (isDemo) { showToast('Demo mode is read-only. Sign in with Google to keep changes.'); return false }
@@ -158,7 +174,7 @@ export function AppDataProvider({ children }) {
     await upsertProfile(userId, p)
     setProfile(p)
     setRollNumber(p.rollNumber ?? null)
-    recomputeAllEligibility()
+    recomputeAllEligibility(p)
     showToast('Profile saved')
     return true
   }

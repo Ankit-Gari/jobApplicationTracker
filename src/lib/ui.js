@@ -173,6 +173,7 @@ export function rowFor(a, selId, onClick, extra) {
   const sel = selId === a.id
   return Object.assign({
     company: a.company, role: a.role, status: a.status, source: a.source,
+    eligibilityStatus: a.eligibilityStatus, eligibilityReasons: a.eligibilityReasons,
     ctc: formatCtc(a.ctc, a.ctcRawText),
     money: formatCtc(a.ctc, a.ctcRawText) + ' / ' + formatInHand(a.inhand),
     dateLabel: fmt(a.deadline),

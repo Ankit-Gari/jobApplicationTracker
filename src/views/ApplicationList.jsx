@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
 import { MUTED, pillStyle, rowFor } from '../lib/ui'
+import { EligibilityBadge } from '../components/EligibilityBadge'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Routes:
@@ -114,7 +115,7 @@ export default function ApplicationList({ mode }) {
             <tbody>
               {listRows.map((r, i) => (
                 <tr key={i} onClick={r.onClick} style={r.rowStyle}>
-                  <td style={{ fontWeight: 600 }}>{r.company}</td>
+                  <td style={{ fontWeight: 600 }}>{r.company} <EligibilityBadge compact status={r.eligibilityStatus} reasons={r.eligibilityReasons} /></td>
                   <td>{r.role}</td>
                   <td><span style={r.pillStyle}>{r.cell3}</span></td>
                   <td style={r.sourceCellStyle}>{r.source}</td>

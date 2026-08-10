@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import { fmt, offset, pillStyle, newId, appToDraft, formatCtc, formatInHand, formatStipend } from '../lib/ui'
+import { EligibilityPanel } from './EligibilityBadge'
 
 /* ─────────────────────────────────────────────────────────────────────────
    The right-hand detail panel: package summary, editable stage timeline,
@@ -99,6 +100,10 @@ export default function ApplicationDetail({ sel, onClose }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderBottom: '1px solid var(--color-divider)' }}>
         <span style={selPillStyle}>{selStatusLabel}</span>
         <span style={{ marginLeft: 'auto', fontSize: 12, color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}>Next: {selDateLabel}</span>
+      </div>
+
+      <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--color-divider)' }}>
+        <EligibilityPanel status={sel.eligibilityStatus} reasons={sel.eligibilityReasons} />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', borderBottom: '2px solid var(--color-divider)' }}>
