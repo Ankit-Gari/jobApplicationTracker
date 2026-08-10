@@ -4,7 +4,7 @@ import { supabase } from '../supabaseClient'
 import {
   fetchApps, insertApp, updateAppFields, deleteApp, saveStages,
   getSession, onAuthStateChange, signInWithGoogle, signOutUser,
-  selectRollNumber, upsertRollNumber,
+  fetchProfile, upsertProfile, upsertRollNumber,
   DEMO_USER_ID, signInAsDemo,
 } from '../db'
 
@@ -33,6 +33,7 @@ export function AppDataProvider({ children }) {
   // ── auth / profile / theme state ────────────────────────────────────────
   const [session, setSession] = useState(null)
   const [sessionChecked, setSessionChecked] = useState(false)
+  const [profile, setProfile] = useState(null)
   const [rollNumber, setRollNumber] = useState(null)
   const [rollLoaded, setRollLoaded] = useState(false)
   const [editingRoll, setEditingRoll] = useState(false)
@@ -77,15 +78,15 @@ export function AppDataProvider({ children }) {
       fetchApps(session.user.id)
         .then((apps) => { if (!cancelled) setState({ apps, selId: null, draft: null }) })
         .catch((err) => console.error('fetchApps', err))
-      selectRollNumber(session.user.id)
-        .then(({ data, error }) => {
-          if (error) console.error('profiles select', error)
-          if (!cancelled) { setRollNumber(data?.roll_number ?? null); setRollLoaded(true) }
+      fetchProfile(session.user.id)
+        .then((p) => {
+          if (!cancelled) { setProfile(p); setRollNumber(p?.rollNumber ?? null); setRollLoaded(true) }
         })
+        .catch((err) => { console.error('profiles select', err); if (!cancelled) setRollLoaded(true) })
       return () => { cancelled = true }
     }
     setState({ apps: [], selId: null, draft: null })
-    setRollNumber(null); setRollLoaded(false); setEditingRoll(false)
+    setProfile(null); setRollNumber(null); setRollLoaded(false); setEditingRoll(false)
   }, [session]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Apply the (non-persisted) dark theme class to the document root.
@@ -145,6 +146,23 @@ export function AppDataProvider({ children }) {
     }, 600)
   }
 
+  // F11 hook (wired in Phase E): recompute eligibility for every application
+  // against the current profile and persist the changed verdicts. Deliberately
+  // a no-op until the eligibility engine exists — F12 calls it on profile save
+  // so the trigger point is already in place.
+  function recomputeAllEligibility() {}
+
+  async function saveProfile(p) {
+    if (isDemo) { showToast('Demo mode is read-only. Sign in with Google to keep changes.'); return false }
+    if (!signedIn) return false
+    await upsertProfile(userId, p)
+    setProfile(p)
+    setRollNumber(p.rollNumber ?? null)
+    recomputeAllEligibility()
+    showToast('Profile saved')
+    return true
+  }
+
   function signIn() { signInWithGoogle() }
   function signOut() { signOutUser() }
   // /demo cold load calls this; resolves via onAuthStateChange → signedIn.
@@ -199,6 +217,7 @@ export function AppDataProvider({ children }) {
     session, sessionChecked, signedIn, userId, profileName,
     isDemo, demoSignIn, exitDemo,
     toast, showToast,
+    profile, saveProfile, recomputeAllEligibility,
     supabaseReady: !!supabase,
     dark, setDark,
     rollNumber, rollLoaded, editingRoll, setEditingRoll, rollDraft, setRollDraft,

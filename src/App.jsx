@@ -7,6 +7,7 @@ import Dashboard from './views/Dashboard'
 import ApplicationList from './views/ApplicationList'
 import ApplicationForm from './views/ApplicationForm'
 import DemoLanding from './views/DemoLanding'
+import Settings from './views/Settings'
 import Placeholder from './views/Placeholder'
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -56,7 +57,7 @@ function AppRoutes() {
           <Route path="/applications/:id/edit" element={<ApplicationForm />} />
           <Route path="/rejected" element={<ApplicationList mode="rejected" />} />
           <Route path="/parse" element={<Placeholder title="Parse a message" sub="Paste-to-parse" feature="F5 lands in Phase 2" />} />
-          <Route path="/settings" element={<Placeholder title="Settings" sub="Academic profile" feature="F12 lands in Phase 2" />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       ) : (

@@ -1,13 +1,22 @@
-import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
+import { profileCompleteness } from '../lib/profile'
 import { PILL, PROPS, daysTo, rowFor } from '../lib/ui'
 
 /* Route: /dashboard — the old `view: 'dashboard'`. */
 
 export default function Dashboard() {
-  const { state, setState, select } = useAppData()
+  const { state, setState, select, profile, rollLoaded, isDemo } = useAppData()
   const navigate = useNavigate()
+
+  // F12: nudge until the profile can power eligibility checks. Dismiss lasts
+  // the browser session; an incomplete profile brings it back next visit.
+  const [promptDismissed, setPromptDismissed] = useState(() => sessionStorage.getItem('profilePromptDismissed') === '1')
+  const incomplete = rollLoaded && !isDemo && profileCompleteness(profile) < 5
+  const showProfilePrompt = incomplete && !promptDismissed
+  function dismissPrompt() { sessionStorage.setItem('profilePromptDismissed', '1'); setPromptDismissed(true) }
 
   const apps = state.apps
   const count = (st) => apps.filter((a) => a.status === st).length
@@ -50,6 +59,16 @@ export default function Dashboard() {
       <PageHeader title="Dashboard" sub="What needs doing next" />
 
       <div style={{ padding: '20px 24px 32px', display: 'flex', flexDirection: 'column', gap: 28 }}>
+
+        {showProfilePrompt && (
+          <div data-profile-prompt style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', border: '2px solid var(--color-accent)', fontSize: 13 }}>
+            <span style={{ flex: 1 }}>
+              <strong>Complete your profile</strong> — eligibility checks need your CGPA, board percentages and branch.{' '}
+              <Link to="/settings" style={{ color: 'var(--color-accent)', fontWeight: 700 }}>Go to Settings</Link>
+            </span>
+            <button onClick={dismissPrompt} title="Dismiss" style={{ background: 'none', border: 0, cursor: 'pointer', font: 'inherit', fontSize: 14 }}>✕</button>
+          </div>
+        )}
 
         <div data-strip style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', border: '2px solid var(--color-divider)' }}>
           {summary.map((s, i) => (

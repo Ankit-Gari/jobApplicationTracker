@@ -43,6 +43,7 @@ export default function AppShell() {
     ['/applications', 'All Applications', apps.length, isAll],
     ['/rejected', 'Rejected', rejected.length, isRejected],
     ['/applications/new', 'Add New', '+', isForm],
+    ['/settings', 'Settings', '', path === '/settings'],
   ]
 
   function closeDetail() {

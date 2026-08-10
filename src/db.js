@@ -124,9 +124,47 @@ export async function signInAsDemo() {
 }
 
 // ── profile ────────────────────────────────────────────────────────────────
-export function selectRollNumber(userId) {
-  return supabase.from('profiles').select('roll_number').eq('id', userId).maybeSingle()
+// App model (camelCase) ↔ profiles row (snake_case). PK is `id` = auth uid.
+
+function rowToProfile(row) {
+  if (!row) return null
+  return {
+    rollNumber: row.roll_number ?? null,
+    cgpa: row.cgpa == null ? null : Number(row.cgpa),
+    tenthPercent: row.tenth_percent == null ? null : Number(row.tenth_percent),
+    twelfthPercent: row.twelfth_percent == null ? null : Number(row.twelfth_percent),
+    branch: row.branch ?? null,
+    branchAliases: row.branch_aliases ?? [],
+    gradYear: row.grad_year ?? null,
+    activeBacklogs: row.active_backlogs ?? 0,
+  }
 }
+
+export async function fetchProfile(userId) {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, roll_number, cgpa, tenth_percent, twelfth_percent, branch, branch_aliases, grad_year, active_backlogs')
+    .eq('id', userId).maybeSingle()
+  if (error) throw error
+  return rowToProfile(data)
+}
+
+export async function upsertProfile(userId, p) {
+  const { error } = await supabase.from('profiles').upsert({
+    id: userId,
+    roll_number: p.rollNumber || null,
+    cgpa: p.cgpa,
+    tenth_percent: p.tenthPercent,
+    twelfth_percent: p.twelfthPercent,
+    branch: p.branch,
+    branch_aliases: p.branchAliases || [],
+    grad_year: p.gradYear,
+    active_backlogs: p.activeBacklogs ?? 0,
+    updated_at: new Date().toISOString(),
+  })
+  if (error) throw error
+}
+
 export function upsertRollNumber(userId, rollNumber) {
   return supabase.from('profiles').upsert({ id: userId, roll_number: rollNumber })
 }
