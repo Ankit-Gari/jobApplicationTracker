@@ -6,6 +6,7 @@ import { profileCompleteness } from '../lib/profile'
 import { EligibilityBadge } from '../components/EligibilityBadge'
 import DeadlinesPanel from '../components/DeadlinesPanel'
 import MetricsPanel from '../components/MetricsPanel'
+import Walkthrough from '../components/Walkthrough'
 import { collectDeadlines, relativeTime } from '../lib/deadlines'
 import { PILL, PROPS, rowFor } from '../lib/ui'
 
@@ -51,6 +52,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader title="Dashboard" sub="What needs doing next" />
+      <Walkthrough />
 
       <div style={{ padding: '20px 24px 32px', display: 'flex', flexDirection: 'column', gap: 28 }}>
 

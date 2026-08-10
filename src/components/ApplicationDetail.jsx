@@ -158,7 +158,7 @@ export default function ApplicationDetail({ sel, onClose }) {
           <span style={{ display: 'block', fontSize: 11, color: 'color-mix(in srgb, var(--color-text) 50%, transparent)', margin: '6px 0 14px' }}>Stamps today's date — editable below.</span>
         </span>
 
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <div data-tour="stages" style={{ display: 'flex', flexDirection: 'column' }}>
           {selStages.map((s) => (
             <div key={s.id} style={{ display: 'grid', gridTemplateColumns: '14px 1fr', gap: 12 }}>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>

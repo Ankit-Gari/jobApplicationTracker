@@ -59,6 +59,10 @@ export function AppDataProvider({ children }) {
     || session?.user?.email
     || 'Signed in'
 
+  // F3: bumping this re-runs the walkthrough ("Replay tour" in the header).
+  const [tourNonce, setTourNonce] = useState(0)
+  function replayTour() { setTourNonce((n) => n + 1) }
+
   // ── toast (single, auto-dismissing) ─────────────────────────────────────
   const [toast, setToast] = useState(null)
   const toastTimer = useRef(null)
@@ -300,6 +304,7 @@ export function AppDataProvider({ children }) {
     session, sessionChecked, signedIn, userId, profileName,
     isDemo, demoSignIn, exitDemo,
     toast, showToast,
+    tourNonce, replayTour,
     profile, saveProfile, recomputeAllEligibility,
     calSync, setCalendarSync, calNeedsReconnect, connectCalendar,
     calendarSyncApp, calendarSyncStage,

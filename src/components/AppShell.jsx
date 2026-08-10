@@ -72,7 +72,7 @@ export default function AppShell() {
         <div data-nav style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 8px' }}>
           {navDef.map(([to, label, count, on], i) => (
             <button
-              key={i} className="btn"
+              key={i} className="btn" data-tour={to === '/parse' ? 'parse' : undefined}
               style={{ justifyContent: 'space-between', width: '100%', fontSize: 14, padding: '8px 10px', background: on ? 'var(--color-accent)' : 'transparent', color: on ? 'var(--color-bg)' : 'var(--color-text)', border: 0 }}
               onClick={() => (to === '/applications/new' ? startNew() : navigate(to))}
             >
