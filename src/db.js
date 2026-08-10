@@ -8,11 +8,16 @@ import { supabase } from './supabaseClient'
 
    App model  →  DB
      status   →  applications.overall_status
-     inhand   →  applications.in_hand      (numeric; formatted en-IN on read)
+     inhand   →  applications.in_hand
      oa       →  applications.oa_status
      action   →  applications.action
      stage.date   → application_stages.stage_date
      stage.status 'rejected' ↔ DB 'rejected-here'
+
+   Money (ctc / stipend / inhand) is carried as plain numbers in the model, in
+   whatever unit the column stores. Display formatting lives in lib/ui.js. The
+   form types CTC in LPA, and that conversion happens at the draft boundary
+   (appToDraft / draftToApp), never here — this layer is unit-preserving.
    ───────────────────────────────────────────────────────────────────────── */
 
 function parseNum(v) {
@@ -22,8 +27,7 @@ function parseNum(v) {
   const n = Number(s)
   return Number.isNaN(n) ? null : n
 }
-function numToStr(n) { return n == null ? '' : Number(n).toLocaleString('en-IN') }
-function ctcToStr(n) { return n == null ? '' : String(n) }
+function toNum(v) { return v == null ? null : Number(v) }
 
 function appStageStatusToDb(s) { return s === 'rejected' ? 'rejected-here' : s }
 function dbStageStatusToApp(s) { return s === 'rejected-here' ? 'rejected' : s }
@@ -81,15 +85,36 @@ function rowToApp(row) {
     role: row.role || '',
     source: row.source || 'On-campus',
     status: row.overall_status || 'Applied',
-    ctc: ctcToStr(row.ctc),
-    inhand: numToStr(row.in_hand),
-    stipend: numToStr(row.stipend),
+    // Money stays numeric in the model; formatting is lib/ui.js's job.
+    ctc: toNum(row.ctc),
+    inhand: toNum(row.in_hand),
+    stipend: toNum(row.stipend),
+    ctcRawText: row.ctc_raw_text || '',
+    stipendRawText: row.stipend_raw_text || '',
     deadline: row.deadline || '',
     action: row.action || '',
     oa: row.oa_status || 'Not started',
     notes: row.notes || '',
     stages,
   }
+}
+
+// ── auth ───────────────────────────────────────────────────────────────────
+// Thin pass-throughs so no component imports the Supabase client directly.
+// `supabase` is null when env vars are missing, hence the optional calls.
+export function getSession() { return supabase.auth.getSession() }
+export function onAuthStateChange(cb) { return supabase.auth.onAuthStateChange(cb) }
+export function signInWithGoogle() {
+  return supabase?.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })
+}
+export function signOutUser() { return supabase?.auth.signOut() }
+
+// ── profile ────────────────────────────────────────────────────────────────
+export function selectRollNumber(userId) {
+  return supabase.from('profiles').select('roll_number').eq('id', userId).maybeSingle()
+}
+export function upsertRollNumber(userId, rollNumber) {
+  return supabase.from('profiles').upsert({ id: userId, roll_number: rollNumber })
 }
 
 // ── reads ──────────────────────────────────────────────────────────────────
