@@ -4,7 +4,8 @@ import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
 import { profileCompleteness } from '../lib/profile'
 import { EligibilityBadge } from '../components/EligibilityBadge'
-import { PILL, PROPS, daysTo, rowFor } from '../lib/ui'
+import DeadlinesPanel from '../components/DeadlinesPanel'
+import { PILL, PROPS, rowFor } from '../lib/ui'
 
 /* Route: /dashboard — the old `view: 'dashboard'`. */
 
@@ -35,22 +36,6 @@ export default function Dashboard() {
     }
   })
 
-  const upcoming = active.filter((a) => a.status !== 'Offer' || daysTo(a.deadline) >= 0)
-    .sort((a, b) => (a.deadline < b.deadline ? -1 : 1)).slice(0, PROPS.upcomingLimit || 6)
-    .map(function (a) {
-      const d = daysTo(a.deadline), late = d < 0, soon = d <= 2
-      return Object.assign(rowFor(a, state.selId, select), {
-        action: a.action,
-        daysNum: late ? Math.abs(d) : d === 0 ? 'Today' : d,
-        daysUnit: late ? (Math.abs(d) === 1 ? 'day late' : 'days late') : d === 0 ? '' : d === 1 ? 'day' : 'days',
-        daysStyle: { width: 74, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, color: late || soon ? 'var(--color-accent-700)' : 'var(--color-text)' },
-        rowStyle: { display: 'flex', alignItems: 'center', gap: 14, width: '100%', padding: '12px 16px', background: state.selId === a.id ? 'var(--color-surface)' : 'transparent', border: 0, borderBottom: '1px solid var(--color-divider)', borderLeft: late || soon ? '3px solid var(--color-accent)' : '3px solid transparent', cursor: 'pointer', font: 'inherit', color: 'inherit' },
-      })
-    })
-
-  const overdueCount = active.filter((a) => daysTo(a.deadline) < 0).length
-  const overdueNote = overdueCount ? overdueCount + ' past due' : ''
-
   const hideOffers = PROPS.hideOffersFromActive !== false
   const activeRows = active.filter((a) => !hideOffers || a.status !== 'Offer')
     .sort((a, b) => (a.deadline < b.deadline ? -1 : 1)).map((a) => rowFor(a, state.selId, select))
@@ -71,6 +56,8 @@ export default function Dashboard() {
           </div>
         )}
 
+        <DeadlinesPanel />
+
         <div data-strip style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', border: '2px solid var(--color-divider)' }}>
           {summary.map((s, i) => (
             <button key={i} onClick={s.onClick} style={s.style}>
@@ -81,27 +68,6 @@ export default function Dashboard() {
           ))}
         </div>
 
-        <section style={{ border: '2px solid var(--color-divider)' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '14px 16px', borderBottom: '2px solid var(--color-divider)' }}>
-            <h4 style={{ margin: 0 }}>Next actions</h4>
-            <span style={{ fontSize: 12, color: 'color-mix(in srgb, var(--color-text) 55%, transparent)' }}>soonest first</span>
-            <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--color-accent-700)' }}>{overdueNote}</span>
-          </div>
-          {upcoming.map((u, i) => (
-            <button key={i} onClick={u.onClick} style={u.rowStyle}>
-              <span style={u.daysStyle}>
-                <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 22, lineHeight: 1 }}>{u.daysNum}</span>
-                <span style={{ fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase' }}>{u.daysUnit}</span>
-              </span>
-              <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left' }}>
-                <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 16 }}>{u.company}</span>
-                <span style={{ fontSize: 13, color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}>{u.role} · {u.action}</span>
-              </span>
-              <span style={u.pillStyle}>{u.status}</span>
-              <span style={{ fontSize: 12, width: 74, textAlign: 'right', color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}>{u.dateLabel}</span>
-            </button>
-          ))}
-        </section>
 
         <section>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 8 }}>
