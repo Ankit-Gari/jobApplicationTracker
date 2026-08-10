@@ -5,6 +5,7 @@ import PageHeader from '../components/PageHeader'
 import { profileCompleteness } from '../lib/profile'
 import { EligibilityBadge } from '../components/EligibilityBadge'
 import DeadlinesPanel from '../components/DeadlinesPanel'
+import MetricsPanel from '../components/MetricsPanel'
 import { collectDeadlines, relativeTime } from '../lib/deadlines'
 import { PILL, PROPS, rowFor } from '../lib/ui'
 
@@ -109,6 +110,8 @@ export default function Dashboard() {
             </table>
           </div>
         </section>
+
+        <MetricsPanel />
       </div>
     </>
   )
