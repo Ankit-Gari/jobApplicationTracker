@@ -2,6 +2,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import { useStartNewApplication } from '../lib/useStartNewApplication'
 import ApplicationDetail from './ApplicationDetail'
+import { DemoBanner, Toast } from './DemoChrome'
 import { MoonIcon, SunIcon } from './icons'
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -52,6 +53,9 @@ export default function AppShell() {
   }
 
   return (
+    <>
+    <DemoBanner />
+    <Toast />
     <div data-shell style={{ background: 'var(--color-bg)', color: 'var(--color-text)', fontFamily: 'var(--font-body)', fontSize: 15 }}>
 
       <aside data-side style={{ borderRight: '2px solid var(--color-divider)', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column', padding: '16px 0' }}>
@@ -104,5 +108,6 @@ export default function AppShell() {
 
       {!!sel && !isForm && <ApplicationDetail sel={sel} onClose={closeDetail} />}
     </div>
+    </>
   )
 }

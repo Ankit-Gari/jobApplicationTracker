@@ -109,6 +109,20 @@ export function signInWithGoogle() {
 }
 export function signOutUser() { return supabase?.auth.signOut() }
 
+// F1 demo mode. The password is deliberately public: this account is read-only
+// at the RLS layer (RESTRICTIVE deny on all writes for the demo UUID), so the
+// credential unlocks nothing that matters. The .local domain is non-routable —
+// never run email flows (recovery, magic link) against this account.
+export const DEMO_USER_ID = '491fa7c9-d059-4b40-aecc-65bc0c90c461'
+export async function signInAsDemo() {
+  if (!supabase) throw new Error('Supabase not configured')
+  const { error } = await supabase.auth.signInWithPassword({
+    email: 'demo@placements.local',
+    password: '12341234',
+  })
+  if (error) throw error
+}
+
 // ── profile ────────────────────────────────────────────────────────────────
 export function selectRollNumber(userId) {
   return supabase.from('profiles').select('roll_number').eq('id', userId).maybeSingle()

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import { GoogleIcon } from './icons'
 
@@ -12,6 +13,7 @@ import { GoogleIcon } from './icons'
 
 export default function SignInGate() {
   const { dark, setDark, supabaseReady, signIn } = useAppData()
+  const navigate = useNavigate()
   const [signingIn, setSigningIn] = useState(false)
   const patternAlpha = dark ? 9 : 7
 
@@ -45,6 +47,13 @@ export default function SignInGate() {
           <GoogleIcon />
           <span>Sign in with Google</span>
           <span style={{ marginLeft: 'auto', fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 600, opacity: signingIn ? 0.6 : 0 }}>Redirecting</span>
+        </button>
+        <button
+          data-gate-demo-btn type="button" disabled={!supabaseReady}
+          onClick={() => navigate('/demo')}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', height: 44, marginTop: 10, padding: '0 16px', background: 'transparent', color: 'var(--color-text)', border: '1px solid var(--color-divider)', borderRadius: 0, cursor: 'pointer', fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 13 }}
+        >
+          Try demo — no sign-in needed
         </button>
       </div>
     </div>

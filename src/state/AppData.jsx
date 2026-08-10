@@ -5,6 +5,7 @@ import {
   fetchApps, insertApp, updateAppFields, deleteApp, saveStages,
   getSession, onAuthStateChange, signInWithGoogle, signOutUser,
   selectRollNumber, upsertRollNumber,
+  DEMO_USER_ID, signInAsDemo,
 } from '../db'
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -40,10 +41,25 @@ export function AppDataProvider({ children }) {
 
   const signedIn = !!session?.user
   const userId = session?.user?.id
-  const profileName = session?.user?.user_metadata?.full_name
+  // F1: the demo account. Reads work normally; every write is denied by
+  // RESTRICTIVE RLS policies. The client also knows, so it can toast instead
+  // of surfacing raw rejections — but the DATABASE is the security boundary,
+  // not this flag.
+  const isDemo = userId === DEMO_USER_ID
+  const profileName = isDemo ? 'Demo account'
+    : session?.user?.user_metadata?.full_name
     || session?.user?.user_metadata?.name
     || session?.user?.email
     || 'Signed in'
+
+  // ── toast (single, auto-dismissing) ─────────────────────────────────────
+  const [toast, setToast] = useState(null)
+  const toastTimer = useRef(null)
+  function showToast(msg) {
+    setToast(msg)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(null), 3500)
+  }
 
   // Track the auth session.
   useEffect(() => {
@@ -80,13 +96,32 @@ export function AppDataProvider({ children }) {
   // ── persistence (no-ops unless signed in; debounced for chatty edits) ────
   const patchTimers = useRef({}), pendingPatch = useRef({})
   const stageTimers = useRef({}), pendingStages = useRef({})
+  const demoRevertTimer = useRef(null)
+
+  // Demo write attempt: toast, and revert the optimistic local change by
+  // refetching shortly after (debounced — a slider of rapid edits reverts
+  // once). The write itself is still attempted with the rejection swallowed:
+  // RLS is the enforcement, this path is only the polite UX around it. Note
+  // UPDATE/DELETE under RLS don't error — they match zero rows — which is why
+  // detection can't rely on catching rejections alone.
+  function demoWriteBlocked() {
+    showToast('Demo mode is read-only. Sign in with Google to keep changes.')
+    clearTimeout(demoRevertTimer.current)
+    demoRevertTimer.current = setTimeout(() => {
+      fetchApps(userId)
+        .then((apps) => setState({ apps }))
+        .catch(() => {})
+    }, 900)
+  }
 
   function persistInsert(app) {
     if (!signedIn) return
+    if (isDemo) { demoWriteBlocked(); insertApp(userId, app).catch(() => {}); return }
     insertApp(userId, app).catch((err) => console.error('insertApp', err))
   }
   function persistUpdate(id, patch) {
     if (!signedIn) return
+    if (isDemo) { demoWriteBlocked(); updateAppFields(id, patch).catch(() => {}); return }
     pendingPatch.current[id] = Object.assign({}, pendingPatch.current[id], patch)
     clearTimeout(patchTimers.current[id])
     patchTimers.current[id] = setTimeout(() => {
@@ -96,10 +131,12 @@ export function AppDataProvider({ children }) {
   }
   function persistDelete(id) {
     if (!signedIn) return
+    if (isDemo) { demoWriteBlocked(); return }
     deleteApp(id).catch((err) => console.error('deleteApp', err))
   }
   function persistStages(id, stages) {
     if (!signedIn) return
+    if (isDemo) { demoWriteBlocked(); return }
     pendingStages.current[id] = stages
     clearTimeout(stageTimers.current[id])
     stageTimers.current[id] = setTimeout(() => {
@@ -110,9 +147,15 @@ export function AppDataProvider({ children }) {
 
   function signIn() { signInWithGoogle() }
   function signOut() { signOutUser() }
+  // /demo cold load calls this; resolves via onAuthStateChange → signedIn.
+  function demoSignIn() { return signInAsDemo() }
+  // Exit demo into the real Google flow. OAuth redirects away; the returning
+  // session replaces the demo one.
+  function exitDemo() { signInWithGoogle() }
 
   function startEditRoll() { setRollDraft(rollNumber || ''); setEditingRoll(true) }
   function commitRoll() {
+    if (isDemo) { setEditingRoll(false); showToast('Demo mode is read-only. Sign in with Google to keep changes.'); return }
     const v = rollDraft.trim()
     setEditingRoll(false)
     setRollNumber(v || null)
@@ -154,6 +197,8 @@ export function AppDataProvider({ children }) {
   const value = {
     state, setState,
     session, sessionChecked, signedIn, userId, profileName,
+    isDemo, demoSignIn, exitDemo,
+    toast, showToast,
     supabaseReady: !!supabase,
     dark, setDark,
     rollNumber, rollLoaded, editingRoll, setEditingRoll, rollDraft, setRollDraft,
