@@ -6,7 +6,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { newStage, withStatus, buildStagesFromTemplate, advanceTargets, TEMPLATE_ROUNDS, DEFAULT_SELECTED } from '../src/lib/stages.js'
+import { newStage, withStatus, buildStagesFromTemplate, advanceTargets, roundsFromText, TEMPLATE_ROUNDS, DEFAULT_SELECTED } from '../src/lib/stages.js'
 
 const STATUSES = ['upcoming', 'in-progress', 'cleared', 'rejected']
 
@@ -147,4 +147,61 @@ test('a one-stage pipeline clears Applied with nothing to move on to', () => {
 test('advanceTargets tolerates an empty timeline', () => {
   assert.deepEqual(advanceTargets([]), { curIdx: -1, clearTo: 0, startAt: 1 })
   assert.deepEqual(advanceTargets(undefined), { curIdx: -1, clearTo: 0, startAt: 1 })
+})
+
+/* ── round structure stated in the message ──────────────────────────────────
+   Pre-selects the parse review screen's picker, but only from what the text
+   actually says. Silence must return null so the caller falls back to the
+   same default the manual form uses — never a guess from the company name. */
+
+test('an explicitly stated structure is read out of the text', () => {
+  assert.deepEqual(roundsFromText('2 rounds of OA followed by 3 interview rounds'),
+    ['OA 1', 'OA 2', 'Interview Round 1', 'Interview Round 2', 'Interview Round 3'])
+  assert.deepEqual(roundsFromText('Process: 2 OA rounds, then 2 technical interviews'),
+    ['OA 1', 'OA 2', 'Interview Round 1', 'Interview Round 2'])
+  // Number words count as much as digits.
+  assert.deepEqual(roundsFromText('There will be two rounds of online assessment'),
+    ['OA 1', 'OA 2', 'Interview Round 1'])
+})
+
+test('a count stated for one kind leaves the other at the default of 1', () => {
+  // "3 interviews" says nothing about OAs — it must not assert zero of them.
+  assert.deepEqual(roundsFromText('Shortlisted candidates sit 3 interviews'),
+    ['OA 1', 'Interview Round 1', 'Interview Round 2', 'Interview Round 3'])
+})
+
+test('silence returns null so the caller uses the manual form default', () => {
+  assert.equal(roundsFromText('Acme Corp is hiring SDE Interns. CGPA 7+. Apply by 20 Aug.'), null)
+  assert.equal(roundsFromText(''), null)
+  assert.equal(roundsFromText(null), null)
+  assert.equal(roundsFromText('   '), null)
+})
+
+test('a round LABEL is not a round COUNT', () => {
+  // The number here names a round; it does not say how many there are.
+  assert.equal(roundsFromText('Round 2 interviews will be held on Monday'), null)
+  assert.equal(roundsFromText('Stage 3 interview scheduled'), null)
+  // A bare singular is too often part of "Round 1 interview" to trust.
+  assert.equal(roundsFromText('1 interview'), null)
+})
+
+test('unrelated numbers never produce a selection', () => {
+  assert.equal(roundsFromText('Stipend 50000 per month, 6 month duration'), null)
+  assert.equal(roundsFromText('CGPA 7.5, 2 backlogs allowed, apply by 2 Sept'), null)
+  assert.equal(roundsFromText('CTC 12 LPA'), null)
+})
+
+test('counts are capped at what the template offers (3 OA, 5 interviews)', () => {
+  const out = roundsFromText('9 rounds of OA and 9 interview rounds')
+  assert.deepEqual(out.filter((r) => r.startsWith('OA')), ['OA 1', 'OA 2', 'OA 3'])
+  assert.equal(out.filter((r) => r.startsWith('Interview')).length, 5)
+  // Everything it returns must be selectable in the picker.
+  assert.ok(out.every((r) => TEMPLATE_ROUNDS.includes(r)))
+})
+
+test('whatever it returns builds a valid pipeline', () => {
+  const stages = buildStagesFromTemplate(roundsFromText('2 rounds of OA, 2 interviews'))
+  assert.deepEqual(stages.map((s) => s.label),
+    ['Applied', 'OA 1', 'OA 2', 'Interview Round 1', 'Interview Round 2', 'Decision'])
+  assert.ok(stages.every((s) => s.status === 'upcoming'))
 })

@@ -4,7 +4,8 @@ import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
 import MoneyInput from '../components/MoneyInput'
 import { blank, newId, appToDraft, draftToApp, isoToIstInput, istInputToIso } from '../lib/ui'
-import { TEMPLATE_ROUNDS, DEFAULT_SELECTED, buildStagesFromTemplate } from '../lib/stages'
+import { DEFAULT_SELECTED, buildStagesFromTemplate } from '../lib/stages'
+import RoundPicker from '../components/RoundPicker'
 import { computeEligibility } from '../lib/eligibility'
 import { EligibilityWarning } from '../components/EligibilityNotice'
 
@@ -26,7 +27,6 @@ export default function ApplicationForm() {
   // F13: round template picker — new applications only. Which rounds does
   // this company's process have? Fully editable afterwards in the detail view.
   const [rounds, setRounds] = useState(DEFAULT_SELECTED)
-  const toggleRound = (r) => setRounds((cur) => cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r])
 
   // Nav into the form normally seeds `draft` first; this covers deep links and
   // reloads, where there is no draft yet.
@@ -195,25 +195,7 @@ export default function ApplicationForm() {
           </div>
         </div>
 
-        {!d.id && (
-          <div className="field" data-template-picker>
-            <label>Interview rounds this company has — tap to select (editable later)</label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {TEMPLATE_ROUNDS.map((r) => {
-                const on = rounds.includes(r)
-                return (
-                  <button key={r} type="button" onClick={() => toggleRound(r)}
-                    style={{ padding: '5px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', border: '1px solid ' + (on ? 'var(--color-accent)' : 'var(--color-divider)'), background: on ? 'var(--color-accent)' : 'transparent', color: on ? 'var(--color-bg)' : 'var(--color-text)' }}>
-                    {r}
-                  </button>
-                )
-              })}
-            </div>
-            <span style={{ fontSize: 11, color: 'color-mix(in srgb, var(--color-text) 55%, transparent)', marginTop: 4 }}>
-              Pipeline: Applied → {TEMPLATE_ROUNDS.filter((r) => rounds.includes(r)).join(' → ') || '(no rounds)'} → Decision
-            </span>
-          </div>
-        )}
+        {!d.id && <RoundPicker selected={rounds} onChange={setRounds} />}
 
         <div className="field">
           <label>OA / Mock status</label>

@@ -75,6 +75,64 @@ export const TEMPLATE_ROUNDS = [
 
 export const DEFAULT_SELECTED = ['OA 1', 'Interview Round 1']
 
+/* ── reading the round structure out of the message ───────────────────────
+   Pre-selects the picker on the parse review screen when the announcement
+   STATES its structure ("2 rounds of OA followed by 3 interviews"). Strictly
+   textual: nothing here infers a process from the company, the role or the
+   package — an unstated structure returns null and the caller falls back to
+   DEFAULT_SELECTED, exactly as the manual form does.
+
+   Deliberately narrow. Three shapes count as an explicit statement:
+     "2 rounds of OA"      count + "rounds of" + kind
+     "2 OA rounds"         count + kind + "rounds"
+     "3 interviews"        count + plural kind
+   A bare singular ("1 interview") does NOT count — it is far more often part
+   of "Round 1 interview on Monday" than a statement of how many there are. */
+
+const NUM_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
+const NUM = '(\\d+|one|two|three|four|five|six)'
+const OA_KIND = '(?:oa|online\\s+assessment|online\\s+test|coding\\s+test|aptitude\\s+test)'
+const IV_KIND = '(?:(?:technical|tech|hr|managerial)\\s+)?interview'
+
+function toCount(s) {
+  const n = NUM_WORDS[String(s).toLowerCase()]
+  return n == null ? Number(s) : n
+}
+
+function statedCount(text, kind) {
+  const shapes = [
+    `${NUM}\\s+rounds?\\s+of\\s+${kind}s?\\b`, // "2 rounds of OA"
+    `${NUM}\\s+${kind}s?\\s+rounds?\\b`,       // "2 OA rounds"
+    `${NUM}\\s+${kind}s\\b`,                   // "3 interviews" — plural only
+  ]
+  for (const shape of shapes) {
+    // Reject "Round 2 interviews" and friends: there the number labels a
+    // round, it does not count them.
+    const m = new RegExp(`(?<!\\b(?:round|phase|stage)\\s{1,3})${shape}`, 'i').exec(text)
+    if (m) {
+      const n = toCount(m[1])
+      if (Number.isFinite(n) && n > 0) return n
+    }
+  }
+  return null
+}
+
+/** Explicitly-stated round structure → picker selection, or null when the
+    text says nothing. A stated count for one kind leaves the other at the
+    default of 1, rather than asserting the message ruled it out. */
+export function roundsFromText(text) {
+  if (!text || !String(text).trim()) return null
+  const oa = statedCount(text, OA_KIND)
+  const iv = statedCount(text, IV_KIND)
+  if (oa == null && iv == null) return null
+
+  const cap = (n, max) => Math.min(n, max)
+  const out = []
+  for (let i = 1; i <= cap(oa ?? 1, 3); i++) out.push(`OA ${i}`)
+  for (let i = 1; i <= cap(iv ?? 1, 5); i++) out.push(`Interview Round ${i}`)
+  return out
+}
+
 export function buildStagesFromTemplate(selected) {
   const middle = TEMPLATE_ROUNDS.filter((r) => selected.includes(r))
   const labels = ['Applied', ...middle, 'Decision']

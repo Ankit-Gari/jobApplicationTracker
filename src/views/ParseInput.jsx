@@ -5,7 +5,8 @@ import { parseMessage } from '../db'
 import PageHeader from '../components/PageHeader'
 import MoneyInput from '../components/MoneyInput'
 import { MUTED, newId, isoToIstInput, istInputToIso } from '../lib/ui'
-import { DEFAULT_SELECTED, buildStagesFromTemplate } from '../lib/stages'
+import { DEFAULT_SELECTED, buildStagesFromTemplate, roundsFromText } from '../lib/stages'
+import RoundPicker from '../components/RoundPicker'
 import { computeEligibility } from '../lib/eligibility'
 import { EligibilityWarning } from '../components/EligibilityNotice'
 
@@ -146,6 +147,13 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
   const [rawOpen, setRawOpen] = useState(false)
   const [saveErr, setSaveErr] = useState(null)
 
+  /* F13 picker, same component the manual form uses. Seeded ONCE (initialiser,
+     not an effect) so re-renders never overwrite what the user tapped.
+     Pre-selected only when the message states its own structure; otherwise
+     the same DEFAULT_SELECTED the manual form starts from. */
+  const [stated] = useState(() => roundsFromText([rawText, data.notes].filter(Boolean).join('\n')))
+  const [rounds, setRounds] = useState(() => stated || DEFAULT_SELECTED)
+
   const missing = (k) => data[k] == null // extraction returned null → flag it
   const set = (k) => (e) => setD((s) => ({ ...s, [k]: e.target.value }))
 
@@ -205,7 +213,7 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
     const created = Object.assign({
       id: newId(), source: 'On-campus', status: 'Applied', inhand: null,
       action: 'Apply', oa: 'Not started',
-      stages: buildStagesFromTemplate(DEFAULT_SELECTED),
+      stages: buildStagesFromTemplate(rounds),
     }, fields)
     setState((s) => ({ apps: [created].concat(s.apps), selId: created.id, draft: null }))
     persistInsert(created)
@@ -289,6 +297,13 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
             </pre>
           )}
         </div>
+
+        {/* Creation only. A re-parse updates an existing application, whose
+            stages already exist and are reordered in the detail timeline. */}
+        {!reparseAppId && (
+          <RoundPicker selected={rounds} onChange={setRounds}
+            hint={stated ? 'Pre-selected from the message — check it against the original.' : null} />
+        )}
 
         {/* The one place eligibility interrupts: extraction has just filled in
             the cutoffs, and they say this role is out of reach. Warning only —
