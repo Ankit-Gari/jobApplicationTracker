@@ -1,7 +1,7 @@
 import { byDeadlineAt } from './ui.js'
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Sort orders for the All Applications list.
+   Sort orders for the All Applications and Rejected lists.
 
    Sorting RE-ORDERS whatever the Status/Source/Search filters produced — it
    never filters. The two are composed, never substituted.
@@ -21,6 +21,26 @@ import { byDeadlineAt } from './ui.js'
     date once the user marks Applied cleared. */
 export function appliedAt(a) {
   return (a.stages || [])[0]?.statusChangedAt || null
+}
+
+/** When the application was rejected — the transition time of the stage
+    carrying 'rejected' ('rejected-here' in the database).
+
+    The LATEST wins when more than one stage is marked: that is when the
+    pipeline actually closed out. (Real data has such a row — BlackRock, with
+    both Applied and OA/Screening marked, though on identical timestamps.)
+
+    null when no stage carries it, which IS reachable even though the derived
+    status normally guarantees one: the manual form's Status dropdown writes
+    overall_status directly without touching stages. Callers must treat null
+    as "undated", never as a crash or a reason to drop the row. */
+export function rejectedAt(a) {
+  let latest = null
+  for (const s of a.stages || []) {
+    if (s.status !== 'rejected' || !s.statusChangedAt) continue
+    if (latest == null || s.statusChangedAt > latest) latest = s.statusChangedAt
+  }
+  return latest
 }
 
 /** Comparator over a nullable ISO timestamp read by `get`.
@@ -47,7 +67,16 @@ export const APPLICATION_SORTS = [
   { value: 'applied-oldest', label: 'Applied date, oldest first', cmp: byTimestamp(appliedAt, 1) },
 ]
 
+export const REJECTED_SORTS = [
+  { value: 'deadline', label: 'Deadline, soonest first', cmp: byDeadlineAt },
+  { value: 'rejected-newest', label: 'Most recently rejected first', cmp: byTimestamp(rejectedAt, -1) },
+  { value: 'rejected-oldest', label: 'Oldest rejection first', cmp: byTimestamp(rejectedAt, 1) },
+]
+
 export const DEFAULT_APPLICATION_SORT = 'deadline'
+/* Recency, not deadline — this list exists to look back at what happened, and
+   a closed-out application's registration deadline no longer means anything. */
+export const DEFAULT_REJECTED_SORT = 'rejected-newest'
 
 /** The comparator for `value`, falling back to `fallback` and then to a
     no-op, so an unknown stored value can never throw or blank the list. */

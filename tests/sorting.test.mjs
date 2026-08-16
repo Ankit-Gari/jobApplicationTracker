@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {
   appliedAt, byTimestamp, comparatorFor,
   APPLICATION_SORTS, DEFAULT_APPLICATION_SORT,
+  rejectedAt, REJECTED_SORTS, DEFAULT_REJECTED_SORT,
 } from '../src/lib/sorting.js'
 
 const at = (iso) => iso + 'T00:00:00.000Z'
@@ -82,4 +83,80 @@ test('sorting does not mutate the array it is given', () => {
   const original = APPS.slice()
   order(APPS, 'applied-newest')
   assert.deepEqual(APPS.map((a) => a.id), original.map((a) => a.id))
+})
+
+/* ── Rejected list ────────────────────────────────────────────────────────
+   Sorted by when the rejection actually happened, which is a stage
+   transition, not the application's deadline. */
+
+const rejectedApp = (id, rejectedIso, deadline, label = 'OA/Screening') => ({
+  id, deadlineAt: deadline ? at(deadline) : null,
+  stages: [
+    { label: 'Applied', status: 'cleared', statusChangedAt: at('2026-01-01') },
+    { label, status: 'rejected', statusChangedAt: rejectedIso ? at(rejectedIso) : null },
+  ],
+})
+
+const rejOrder = (apps, value) =>
+  apps.slice().sort(comparatorFor(REJECTED_SORTS, value, DEFAULT_REJECTED_SORT)).map((a) => a.id)
+
+const REJ = [
+  rejectedApp('may', '2026-05-01', '2026-12-01'),
+  rejectedApp('feb', '2026-02-01', '2026-06-01'),
+  rejectedApp('sep', '2026-09-01', '2026-07-01'),
+]
+
+test('rejected: recency is the default, and it is not the deadline order', () => {
+  assert.equal(DEFAULT_REJECTED_SORT, 'rejected-newest')
+  assert.deepEqual(rejOrder(REJ, undefined), ['sep', 'may', 'feb'], 'default = most recent first')
+  assert.deepEqual(rejOrder(REJ, 'rejected-oldest'), ['feb', 'may', 'sep'])
+  // Deadline order is genuinely different, so the control is doing real work.
+  assert.deepEqual(rejOrder(REJ, 'deadline'), ['feb', 'sep', 'may'])
+})
+
+test('rejection date comes from the rejected stage, not the Applied stage', () => {
+  // Every fixture shares an Applied date; only the rejection differs.
+  assert.equal(rejectedAt(REJ[0]), at('2026-05-01'))
+  assert.equal(appliedAt(REJ[0]), at('2026-01-01'))
+})
+
+test('multiple rejected stages: the latest transition wins (the real close-out)', () => {
+  const twice = { id: 'twice', deadlineAt: null, stages: [
+    { label: 'Applied', status: 'rejected', statusChangedAt: at('2026-03-01') },
+    { label: 'OA/Screening', status: 'rejected', statusChangedAt: at('2026-04-01') },
+  ] }
+  assert.equal(rejectedAt(twice), at('2026-04-01'))
+
+  // Order within the array must not change the answer.
+  const reversed = { ...twice, stages: twice.stages.slice().reverse() }
+  assert.equal(rejectedAt(reversed), at('2026-04-01'))
+})
+
+test('a Rejected app with NO rejected stage is parked last, never dropped', () => {
+  // Reachable: the manual form's Status dropdown sets overall_status without
+  // touching stages. Must not crash, must not vanish.
+  const orphan = { id: 'orphan', deadlineAt: at('2026-01-01'),
+    stages: [{ label: 'Applied', status: 'cleared', statusChangedAt: at('2026-01-01') }] }
+  assert.equal(rejectedAt(orphan), null)
+
+  for (const value of ['rejected-newest', 'rejected-oldest']) {
+    const got = rejOrder([...REJ, orphan], value)
+    assert.equal(got.length, 4, `${value} keeps the row`)
+    assert.equal(got[got.length - 1], 'orphan', `${value} parks it last`)
+  }
+})
+
+test('rejectedAt ignores non-rejected stages and missing timestamps', () => {
+  assert.equal(rejectedAt({ stages: [] }), null)
+  assert.equal(rejectedAt({}), null)
+  assert.equal(rejectedAt({ stages: [{ status: 'rejected', statusChangedAt: null }] }), null)
+  assert.equal(rejectedAt({ stages: [{ status: 'cleared', statusChangedAt: at('2026-01-01') }] }), null)
+})
+
+test('the two lists keep independent sort options', () => {
+  // A value valid on one list must not silently apply on the other; it falls
+  // back to that list's own default instead.
+  assert.ok(!REJECTED_SORTS.some((s) => s.value === 'applied-newest'))
+  assert.ok(!APPLICATION_SORTS.some((s) => s.value === 'rejected-newest'))
+  assert.deepEqual(rejOrder(REJ, 'applied-newest'), rejOrder(REJ, DEFAULT_REJECTED_SORT))
 })

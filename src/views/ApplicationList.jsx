@@ -2,8 +2,11 @@ import { useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
-import { MUTED, pillStyle, rowFor, byDeadlineAt } from '../lib/ui'
-import { APPLICATION_SORTS, DEFAULT_APPLICATION_SORT, comparatorFor } from '../lib/sorting'
+import { MUTED, pillStyle, rowFor } from '../lib/ui'
+import {
+  APPLICATION_SORTS, REJECTED_SORTS,
+  DEFAULT_APPLICATION_SORT, DEFAULT_REJECTED_SORT, comparatorFor,
+} from '../lib/sorting'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Routes:
@@ -38,10 +41,23 @@ export default function ApplicationList({ mode }) {
       && (state.fSource === 'all' || a.source === state.fSource)
       && (!state.query || (a.company + ' ' + a.role).toLowerCase().indexOf(state.query.toLowerCase()) >= 0)
   })
+  // Each list has its own sort options, own state key and own default —
+  // Rejected defaults to recency, Applications to deadline.
+  const sorts = isRej ? REJECTED_SORTS : APPLICATION_SORTS
+  const sortKey = isRej ? 'sortRejected' : 'sortApps'
+  const sortDefault = isRej ? DEFAULT_REJECTED_SORT : DEFAULT_APPLICATION_SORT
   // Sort re-orders the FILTERED set — the two compose, they never replace
   // each other. .slice() keeps the shared state.apps array unsorted.
-  const cmp = isRej ? byDeadlineAt : comparatorFor(APPLICATION_SORTS, state.sortApps, DEFAULT_APPLICATION_SORT)
-  list = list.slice().sort(cmp)
+  list = list.slice().sort(comparatorFor(sorts, state[sortKey], sortDefault))
+
+  const sortField = (
+    <div className="field" style={{ width: 210 }}>
+      <label>Sort by</label>
+      <select className="input" data-sort value={state[sortKey]} onChange={(e) => setState({ [sortKey]: e.target.value })}>
+        {sorts.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+      </select>
+    </div>
+  )
 
   const narrow = !!state.selId
   // Selecting from the All list moves the URL; from Rejected it does not, so
@@ -71,6 +87,12 @@ export default function ApplicationList({ mode }) {
       />
 
       <div style={{ padding: '16px 24px 32px' }}>
+        {/* Rejected has no filters — just the sort, in the same bar styling. */}
+        {isRej && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12, paddingBottom: 14, borderBottom: '2px solid var(--color-divider)', marginBottom: 4 }}>
+            {sortField}
+          </div>
+        )}
         {!isRej && (
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12, paddingBottom: 14, borderBottom: '2px solid var(--color-divider)', marginBottom: 4 }}>
             <div className="field" style={{ width: 178 }}>
@@ -95,12 +117,7 @@ export default function ApplicationList({ mode }) {
                 <option value="Other">Other</option>
               </select>
             </div>
-            <div className="field" style={{ width: 210 }}>
-              <label>Sort by</label>
-              <select className="input" data-sort value={state.sortApps} onChange={(e) => setState({ sortApps: e.target.value })}>
-                {APPLICATION_SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
-            </div>
+            {sortField}
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
               <label>Search</label>
               <input className="input" placeholder="Company or role" value={state.query} onChange={(e) => setState({ query: e.target.value })} />
