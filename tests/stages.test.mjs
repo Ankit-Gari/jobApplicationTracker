@@ -6,7 +6,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { newStage, withStatus, buildStagesFromTemplate, TEMPLATE_ROUNDS, DEFAULT_SELECTED } from '../src/lib/stages.js'
+import { newStage, withStatus, buildStagesFromTemplate, advanceTargets, TEMPLATE_ROUNDS, DEFAULT_SELECTED } from '../src/lib/stages.js'
 
 const STATUSES = ['upcoming', 'in-progress', 'cleared', 'rejected']
 
@@ -73,4 +73,78 @@ test('interviews cap at 5 in the template list', () => {
   assert.equal(TEMPLATE_ROUNDS.filter((r) => r.startsWith('Interview')).length, 5)
   assert.equal(TEMPLATE_ROUNDS.filter((r) => r.startsWith('OA')).length, 3)
   assert.ok(DEFAULT_SELECTED.every((r) => TEMPLATE_ROUNDS.includes(r)))
+})
+
+/* ── one-click advance ──────────────────────────────────────────────────────
+   Applied (position 0) has no meaningful "in progress" — you have either
+   submitted or you have not — so the button steps straight through it. Every
+   other round keeps the three-state walk, where "sat it, waiting on the
+   result" is a state worth recording on its own. */
+
+// Applies what advanceTargets describes, exactly as the detail panel does.
+const advance = (stages) => {
+  const { clearTo, startAt } = advanceTargets(stages)
+  return stages.map((st, i) => (i <= clearTo ? { ...st, status: 'cleared' }
+    : i === startAt ? { ...st, status: 'in-progress' } : st))
+}
+const pipeline = (...statuses) =>
+  ['Applied', 'OA 1', 'Interview Round 1', 'Decision'].map((label, i) => ({ label, status: statuses[i] || 'upcoming' }))
+
+test('advance skips in-progress for Applied: one click goes straight to cleared', () => {
+  const fresh = pipeline() // a just-created application — everything upcoming
+  const { curIdx, clearTo, startAt } = advanceTargets(fresh)
+  assert.equal(curIdx, -1, 'nothing underway yet')
+  assert.equal(clearTo, 0, 'Applied is cleared by this click')
+  assert.equal(startAt, 1, 'and the click lands on the round after it')
+
+  const after = advance(fresh)
+  assert.equal(after[0].status, 'cleared', 'Applied must NOT stop at in-progress')
+  assert.equal(after[1].status, 'in-progress')
+  assert.deepEqual(after.slice(2).map((s) => s.status), ['upcoming', 'upcoming'])
+})
+
+test('the button names the stage the click moves you to, skipping past Applied', () => {
+  const { startAt } = advanceTargets(pipeline())
+  assert.equal(pipeline()[startAt].label, 'OA 1', 'reads "Mark cleared → OA 1", not "→ Applied"')
+})
+
+test('every other stage keeps the three-state walk', () => {
+  // Applied cleared, OA 1 underway → clearing OA 1 must LAND on in-progress
+  // for the next round, not skip it.
+  const mid = pipeline('cleared', 'in-progress')
+  assert.deepEqual(advanceTargets(mid), { curIdx: 1, clearTo: 1, startAt: 2 })
+  const after = advance(mid)
+  assert.deepEqual(after.map((s) => s.status), ['cleared', 'cleared', 'in-progress', 'upcoming'])
+
+  // ...and the interview round behaves the same way one step later.
+  const late = pipeline('cleared', 'cleared', 'in-progress')
+  assert.deepEqual(advanceTargets(late), { curIdx: 2, clearTo: 2, startAt: 3 })
+})
+
+test('the skip fires on position 0 only, never on a stage labelled "Applied"', () => {
+  // A pipeline whose first round was renamed still skips...
+  const renamed = [{ label: 'Registered on portal', status: 'upcoming' }, { label: 'OA 1', status: 'upcoming' }]
+  assert.deepEqual(advanceTargets(renamed), { curIdx: -1, clearTo: 0, startAt: 1 })
+
+  // ...and a LATER stage labelled "Applied" gets no special treatment.
+  const misleading = [{ label: 'Screening', status: 'cleared' }, { label: 'Applied', status: 'upcoming' }]
+  assert.deepEqual(advanceTargets(misleading), { curIdx: 0, clearTo: 0, startAt: 1 })
+})
+
+test('advancing a resumed pipeline does not re-open earlier cleared rounds', () => {
+  const after = advance(pipeline('cleared', 'cleared', 'in-progress'))
+  assert.deepEqual(after.map((s) => s.status), ['cleared', 'cleared', 'cleared', 'in-progress'])
+})
+
+test('a one-stage pipeline clears Applied with nothing to move on to', () => {
+  const solo = [{ label: 'Applied', status: 'upcoming' }]
+  const { clearTo, startAt } = advanceTargets(solo)
+  assert.equal(clearTo, 0)
+  assert.equal(startAt, 1, 'out of range → the panel shows "Complete", not a stage name')
+  assert.deepEqual(advance(solo).map((s) => s.status), ['cleared'])
+})
+
+test('advanceTargets tolerates an empty timeline', () => {
+  assert.deepEqual(advanceTargets([]), { curIdx: -1, clearTo: 0, startAt: 1 })
+  assert.deepEqual(advanceTargets(undefined), { curIdx: -1, clearTo: 0, startAt: 1 })
 })

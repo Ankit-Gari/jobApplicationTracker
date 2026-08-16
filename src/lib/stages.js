@@ -36,6 +36,33 @@ export function withStatus(stage, status, now = new Date().toISOString()) {
   return { ...stage, status, statusChangedAt: now }
 }
 
+/* ── one-click advance ────────────────────────────────────────────────────
+   What the advance button does to a timeline, as two indices: everything up
+   to and including `clearTo` becomes 'cleared', and `startAt` becomes
+   'in-progress'. `curIdx` is the furthest stage already underway (-1 when
+   nothing has started), which the panel also uses for its progress note and
+   for hiding the button once the pipeline is done.
+
+   Position 0 — the "Applied" stage, matched by POSITION because labels are
+   user-editable and rename freely — is special: it has no meaningful
+   "in progress". A person has either submitted an application or has not.
+   So advancing into it steps straight through to cleared. Every other round
+   keeps the three-state walk, where "sat it, waiting on the result" is a
+   real state worth tracking separately.
+
+   This governs the BUTTON only. The per-stage status dropdown still offers
+   all four values on every stage, Applied included, for whatever edge case
+   wants one recorded by hand. */
+export function advanceTargets(stages) {
+  const curIdx = (stages || []).reduce(
+    (acc, st, i) => (st.status === 'cleared' || st.status === 'in-progress' ? i : acc), -1)
+  const nextIdx = curIdx + 1
+  // Applied is the stage being advanced INTO → clear it and move past it, so
+  // one click lands where two used to.
+  if (nextIdx === 0) return { curIdx, clearTo: 0, startAt: 1 }
+  return { curIdx, clearTo: curIdx, startAt: nextIdx }
+}
+
 /* ── round template picker (application creation) ─────────────────────────
    Most companies: one OA, 1–2 interviews. Some: two OAs. Rare: three.
    Interviews capped at 5. 'Applied' opens and 'Decision' closes every

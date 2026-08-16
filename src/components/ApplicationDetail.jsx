@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import { fmtAt, fmtAtTime, pillStyle, appToDraft, formatCtc, formatInHand, formatStipend, isoToIstInput, istInputToIso } from '../lib/ui'
-import { newStage, withStatus } from '../lib/stages'
+import { newStage, withStatus, advanceTargets } from '../lib/stages'
 import { findScheduleViolations, blockingViolations, violationsFor } from '../lib/scheduling'
 import { EligibilityReasons } from './EligibilityNotice'
 import ConfirmDialog from './ConfirmDialog'
@@ -63,8 +63,9 @@ export default function ApplicationDetail({ sel, onClose }) {
   }
 
   const rejIdx = stages.reduce((acc, st, i) => (st.status === 'rejected' ? i : acc), -1)
-  const curIdx = stages.reduce((acc, st, i) => (st.status === 'cleared' || st.status === 'in-progress' ? i : acc), -1)
-  const nextIdx = curIdx + 1
+  // The advance button's whole rule, including Applied's skip-in-progress
+  // special case, lives in lib/stages so it can be tested apart from the DOM.
+  const { curIdx, clearTo, startAt } = advanceTargets(stages)
 
   const selPillStyle = pillStyle(sel.status, true)
   const selStatusLabel = rejIdx >= 0 ? 'Rejected — ' + stages[rejIdx].label : sel.status
@@ -79,8 +80,10 @@ export default function ApplicationDetail({ sel, onClose }) {
   const selInhand = formatInHand(sel.inhand)
   const selStipend = formatStipend(sel.stipend, sel.stipendRawText)
   const selStageNote = stages.length + ' stages · ' + (rejIdx >= 0 ? 'closed' : curIdx + 1 + ' done')
-  const advanceWrapStyle = { display: rejIdx >= 0 || nextIdx >= stages.length ? 'none' : 'block' }
-  const advanceLabel = nextIdx < stages.length ? 'Mark cleared → ' + stages[nextIdx].label : 'Complete'
+  const advanceWrapStyle = { display: rejIdx >= 0 || curIdx + 1 >= stages.length ? 'none' : 'block' }
+  // Names the stage the click moves you TO — which, when Applied is skipped
+  // through, is the round after it rather than Applied itself.
+  const advanceLabel = startAt < stages.length ? 'Mark cleared → ' + stages[startAt].label : 'Complete'
 
   function onEditSel() {
     // appToDraft puts CTC into the LPA unit the form's input expects.
@@ -124,8 +127,8 @@ export default function ApplicationDetail({ sel, onClose }) {
     // Status only. A round's scheduled_at is when it HAPPENS, which
     // advancing does not tell us — status_changed_at records the transition.
     const { next, held } = commitStages((arr) => arr.map(function (st, i) {
-      if (i <= curIdx) return withStatus(st, 'cleared', now)
-      if (i === nextIdx) return withStatus(st, 'in-progress', now)
+      if (i <= clearTo) return withStatus(st, 'cleared', now)
+      if (i === startAt) return withStatus(st, 'in-progress', now)
       return st
     }))
     // overall_status is derived from stages; deriving it from a timeline that
