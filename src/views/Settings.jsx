@@ -17,28 +17,40 @@ function numOrNull(v) {
   return Number.isNaN(n) ? null : n
 }
 
+/* Saved profile → editable draft. Module-scope so both the initial seed and
+   Cancel revert through exactly the same mapping — a Cancel that reverted
+   differently from the load would be its own bug. */
+function seedFrom(p) {
+  return {
+    rollNumber: p?.rollNumber ?? '',
+    cgpa: p?.cgpa ?? '',
+    tenthPercent: p?.tenthPercent ?? '',
+    twelfthPercent: p?.twelfthPercent ?? '',
+    branch: p?.branch ?? '',
+    branchAliases: p?.branchAliases ?? [],
+    gradYear: p?.gradYear ?? '',
+    activeBacklogs: String(p?.activeBacklogs ?? 0),
+  }
+}
+
 export default function Settings() {
   const { profile, saveProfile, showToast, calSync, setCalendarSync, calNeedsReconnect, calLastError, connectCalendar, isDemo } = useAppData()
 
-  const [d, setD] = useState({ rollNumber: '', cgpa: '', tenthPercent: '', twelfthPercent: '', branch: '', branchAliases: [], gradYear: '', activeBacklogs: '0' })
+  const [d, setD] = useState(() => seedFrom(null))
   const [aliasInput, setAliasInput] = useState('')
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  /* The academic fields are read-only until Edit is pressed. This section
+     only — the calendar toggle and test panel below stay directly
+     interactive, since neither is a value you save. */
+  const [editing, setEditing] = useState(false)
 
-  // Seed the form once the profile arrives (and re-seed if it changes under us).
+  // Seed the form once the profile arrives (and re-seed if it changes under
+  // us) — but never while editing, which would eat what is being typed.
   useEffect(() => {
-    if (!profile) return
-    setD({
-      rollNumber: profile.rollNumber ?? '',
-      cgpa: profile.cgpa ?? '',
-      tenthPercent: profile.tenthPercent ?? '',
-      twelfthPercent: profile.twelfthPercent ?? '',
-      branch: profile.branch ?? '',
-      branchAliases: profile.branchAliases ?? [],
-      gradYear: profile.gradYear ?? '',
-      activeBacklogs: String(profile.activeBacklogs ?? 0),
-    })
-  }, [profile])
+    if (!profile || editing) return
+    setD(seedFrom(profile))
+  }, [profile, editing])
 
   const set = (k) => (e) => setD((s) => ({ ...s, [k]: e.target.value }))
 
@@ -75,6 +87,22 @@ export default function Settings() {
     return errs
   }
 
+  function onEdit() {
+    setErrors({})
+    setEditing(true)
+  }
+
+  /* Discard, don't save. Reverting through seedFrom(profile) is what makes
+     this a real cancel: whatever was typed never reaches saveProfile, and the
+     fields return to the last saved values rather than keeping the edits
+     around in a locked state. */
+  function onCancel() {
+    setD(seedFrom(profile))
+    setAliasInput('')
+    setErrors({})
+    setEditing(false)
+  }
+
   async function onSave() {
     const errs = validate()
     setErrors(errs)
@@ -91,6 +119,9 @@ export default function Settings() {
         gradYear: numOrNull(d.gradYear),
         activeBacklogs: numOrNull(d.activeBacklogs) ?? 0,
       })
+      // A failed save keeps the fields unlocked — locking here would strand
+      // the edits behind an Edit button with nothing saying they were lost.
+      setEditing(false)
     } catch (err) {
       console.error('saveProfile', err)
       showToast('Could not save profile — try again.')
@@ -99,16 +130,17 @@ export default function Settings() {
     }
   }
 
-  const done = profileCompleteness({
-    cgpa: numOrNull(d.cgpa), tenthPercent: numOrNull(d.tenthPercent),
-    twelfthPercent: numOrNull(d.twelfthPercent), branch: d.branch || null, gradYear: numOrNull(d.gradYear),
-  })
+  /* Reads the SAVED profile, not the draft, so the meter reports what is
+     stored regardless of what is being typed above it. Identical while
+     locked, since the draft is then a copy of the profile. */
+  const done = profileCompleteness(profile)
   const total = CORE_FIELDS.length
 
   const field = (label, key, placeholder, width = 160) => (
     <div className="field" style={{ width }}>
       <label>{label}</label>
-      <input className="input" value={d[key]} onChange={set(key)} placeholder={placeholder}
+      <input className="input" value={d[key]} onChange={set(key)} placeholder={editing ? placeholder : ''}
+        disabled={!editing} data-locked={!editing || undefined}
         style={errors[key] ? { borderColor: 'var(--color-accent)' } : undefined} />
       {errors[key] && <span style={{ fontSize: 11, color: 'var(--color-accent-700)' }}>{errors[key]}</span>}
     </div>
@@ -140,7 +172,7 @@ export default function Settings() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
           <div className="field" style={{ width: 260 }}>
             <label>Branch</label>
-            <select className="input" value={d.branch} onChange={onBranch}>
+            <select className="input" value={d.branch} onChange={onBranch} disabled={!editing} data-locked={!editing || undefined}>
               <option value="">Select branch…</option>
               {Object.keys(BRANCH_OPTIONS).map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
@@ -156,20 +188,37 @@ export default function Settings() {
             {d.branchAliases.map((a) => (
               <span key={a} data-alias-chip style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 8px', background: 'var(--color-accent-100, #f6e3df)', fontSize: 12, fontWeight: 600 }}>
                 {a}
-                <button onClick={() => removeAlias(a)} title={'Remove ' + a} style={{ background: 'none', border: 0, cursor: 'pointer', font: 'inherit', padding: 0, lineHeight: 1 }}>✕</button>
+                {editing && (
+                  <button onClick={() => removeAlias(a)} title={'Remove ' + a} style={{ background: 'none', border: 0, cursor: 'pointer', font: 'inherit', padding: 0, lineHeight: 1 }}>✕</button>
+                )}
               </span>
             ))}
-            {!d.branchAliases.length && <span style={{ fontSize: 12, color: MUTED }}>None yet — pick a branch to pre-fill, or type below.</span>}
+            {!d.branchAliases.length && (
+              <span style={{ fontSize: 12, color: MUTED }}>
+                {editing ? 'None yet — pick a branch to pre-fill, or type below.' : 'None saved.'}
+              </span>
+            )}
           </div>
-          <input
-            className="input" value={aliasInput} placeholder="Type an alias and press Enter"
-            onChange={(e) => setAliasInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addAlias(aliasInput); setAliasInput('') } }}
-          />
+          {/* The alias input is an add control, so it goes away entirely when
+              locked rather than sitting there disabled and inviting a click. */}
+          {editing && (
+            <input
+              className="input" value={aliasInput} placeholder="Type an alias and press Enter"
+              onChange={(e) => setAliasInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addAlias(aliasInput); setAliasInput('') } }}
+            />
+          )}
         </div>
 
         <div style={{ display: 'flex', gap: 10, paddingTop: 12, borderTop: '2px solid var(--color-divider)' }}>
-          <button className="btn btn-primary" onClick={onSave} disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+          {editing ? (
+            <>
+              <button className="btn btn-primary" data-profile-save onClick={onSave} disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+              <button className="btn btn-secondary" data-profile-cancel onClick={onCancel} disabled={saving}>Cancel</button>
+            </>
+          ) : (
+            <button className="btn btn-primary" data-profile-edit onClick={onEdit}>Edit</button>
+          )}
         </div>
 
         <div data-cal-settings style={{ border: '2px solid var(--color-divider)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>

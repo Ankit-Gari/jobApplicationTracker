@@ -148,6 +148,16 @@ figcaption {
 }
 .input:hover { border-color: color-mix(in srgb, var(--color-text) 45%, transparent); }
 .input:focus-visible { border-color: var(--color-accent); outline-offset: 0; }
+/* Locked, not broken. A disabled field here is displaying a saved value, so
+   it keeps full-contrast text (Safari greys it out by default) and drops the
+   border, while a faint fill still shows the field's extent when empty. */
+.input:disabled, .input:disabled:hover {
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+  border-color: transparent;
+  color: var(--color-text);
+  opacity: 1;
+  cursor: default;
+}
 textarea.input { min-height: 90px; resize: vertical; }
 .radio { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
 .radio input, .seg-opt input {
