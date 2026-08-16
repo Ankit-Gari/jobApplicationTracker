@@ -51,8 +51,9 @@ export const DEFAULT_SELECTED = ['OA 1', 'Interview Round 1']
 export function buildStagesFromTemplate(selected) {
   const middle = TEMPLATE_ROUNDS.filter((r) => selected.includes(r))
   const labels = ['Applied', ...middle, 'Decision']
-  const stages = labels.map((l) => newStage(l))
-  // A just-created application has already applied.
-  stages[0] = withStatus(stages[0], 'cleared')
-  return stages
+  // Every stage starts 'upcoming', Applied included. Adding a record usually
+  // means "tracking this, planning to apply" — not "already submitted" — so
+  // the user clears Applied themselves once they actually register, exactly
+  // as they clear any other stage.
+  return labels.map((l) => newStage(l))
 }

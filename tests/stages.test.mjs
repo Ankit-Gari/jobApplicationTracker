@@ -43,11 +43,20 @@ test('new stages carry a creation timestamp (column is NOT NULL)', () => {
   assert.ok(!Number.isNaN(Date.parse(s.statusChangedAt)))
 })
 
-test('template: Applied first (cleared), Decision last, chosen rounds between, in canonical order', () => {
+test('template: Applied first, Decision last, chosen rounds between, in canonical order', () => {
   const stages = buildStagesFromTemplate(['Interview Round 2', 'OA 1', 'Interview Round 1'])
   assert.deepEqual(stages.map((s) => s.label), ['Applied', 'OA 1', 'Interview Round 1', 'Interview Round 2', 'Decision'])
-  assert.equal(stages[0].status, 'cleared')
   assert.ok(stages.every((s) => s.statusChangedAt))
+})
+
+// Creating a record means "tracking this", not "already submitted". Applied
+// starts upcoming like every other stage; the user clears it when they
+// actually register. (F15 suppresses the registration deadline off exactly
+// that status, so a wrong default hid live deadlines.)
+test('template: every stage starts upcoming — Applied is not pre-cleared', () => {
+  const stages = buildStagesFromTemplate(DEFAULT_SELECTED)
+  assert.equal(stages[0].label, 'Applied')
+  assert.ok(stages.every((s) => s.status === 'upcoming'), 'no stage is pre-cleared')
 })
 
 test('template: single-interview company works', () => {
