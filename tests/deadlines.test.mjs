@@ -1,7 +1,7 @@
 // F15 — deadline collection combines both tiers, filters, and sorts.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectDeadlines, relativeTime, urgency } from '../src/lib/deadlines.js'
+import { collectDeadlines, relativeTime, urgency, hasApplied } from '../src/lib/deadlines.js'
 
 const NOW = Date.parse('2026-08-11T00:00:00Z')
 const D = 86400000, H = 3600000
@@ -24,6 +24,52 @@ test('combines both tiers, drops rejected/past/beyond-horizon, sorts ascending',
   assert.deepEqual(items.map((i) => [i.app.id, i.kind]), [
     ['f', 'round'], ['b', 'registration'], ['a', 'registration'], ['c', 'round'],
   ])
+})
+
+/* A registration deadline is an obligation only until registration is done.
+   Keyed off the FIRST stage (sort_order 0), never off its label — labels are
+   user-editable, so "Applied" may well have been renamed. */
+const applied = (status, label = 'Applied') => [{ label, status, scheduledAt: null }]
+
+test('a cleared first stage suppresses that app\'s registration deadline', () => {
+  // The live Futures First case: Applied cleared, deadline still 28 min out.
+  const ff = { id: 'ff', status: 'Applied', eligibilityStatus: 'eligible',
+    deadlineAt: iso(28 * 60000), stages: applied('cleared') }
+  const items = collectDeadlines([ff], { now: NOW })
+  assert.deepEqual(items, [], 'nothing left to act on — must not show an Apply CTA')
+})
+
+test('an un-cleared first stage still shows its registration deadline', () => {
+  for (const st of ['upcoming', 'in-progress']) {
+    const app = { id: 'x', status: 'Applied', eligibilityStatus: 'eligible',
+      deadlineAt: iso(28 * 60000), stages: applied(st) }
+    const items = collectDeadlines([app], { now: NOW })
+    assert.deepEqual(items.map((i) => i.kind), ['registration'], `first stage ${st} → still actionable`)
+  }
+})
+
+test('suppression matches by position, not by label', () => {
+  const renamed = { id: 'r', status: 'Applied', deadlineAt: iso(1 * D), stages: applied('cleared', 'Registered on portal') }
+  assert.deepEqual(collectDeadlines([renamed], { now: NOW }), [], 'a renamed first stage suppresses just the same')
+
+  // ...and a LATER stage happening to be labelled "Applied" must not suppress.
+  const misleading = { id: 'm', status: 'Applied', deadlineAt: iso(1 * D),
+    stages: [{ label: 'Screening', status: 'upcoming' }, { label: 'Applied', status: 'cleared' }] }
+  assert.deepEqual(collectDeadlines([misleading], { now: NOW }).map((i) => i.kind), ['registration'])
+})
+
+test('suppression never touches stage-round entries', () => {
+  // Applied cleared, but an OA is scheduled in 2 days — that round still stands.
+  const app = { id: 'o', status: 'OA/Screening', deadlineAt: iso(1 * D),
+    stages: [{ label: 'Applied', status: 'cleared' }, { label: 'OA 1', status: 'upcoming', scheduledAt: iso(2 * D) }] }
+  const items = collectDeadlines([app], { now: NOW })
+  assert.deepEqual(items.map((i) => i.kind), ['round'], 'registration suppressed, round kept')
+})
+
+test('hasApplied: empty/missing stages are never "applied"', () => {
+  assert.equal(hasApplied({ stages: [] }), false)
+  assert.equal(hasApplied({}), false)
+  assert.equal(hasApplied({ stages: [{ label: 'Applied', status: 'cleared' }] }), true)
 })
 
 test('hideNotEligible removes not_eligible apps', () => {

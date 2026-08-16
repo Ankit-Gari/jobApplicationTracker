@@ -10,13 +10,26 @@
 const DAY = 86400000
 const HOUR = 3600000
 
+/* Has the application already been submitted? The first stage (sort_order 0)
+   is the "Applied" stage — matched by POSITION, never by label, because labels
+   are user-editable and rename freely. rowToApp sorts stages by sort_order, so
+   index 0 is that stage. */
+export function hasApplied(app) {
+  return (app.stages || [])[0]?.status === 'cleared'
+}
+
 export function collectDeadlines(apps, { withinDays = 14, hideNotEligible = false, now = Date.now() } = {}) {
   const horizon = now + withinDays * DAY
   const out = []
   for (const a of apps || []) {
     if (a.status === 'Rejected') continue
     if (hideNotEligible && a.eligibilityStatus === 'not_eligible') continue
-    if (a.deadlineAt) {
+    // A registration deadline is only a deadline while registration is still
+    // owed. Once the Applied stage is cleared there is nothing left to act on,
+    // so the countdown and its Apply button would be a lie. Scheduled rounds
+    // below are deliberately NOT suppressed — clearing "Applied" says nothing
+    // about whether a later round is still upcoming.
+    if (a.deadlineAt && !hasApplied(a)) {
       const t = new Date(a.deadlineAt).getTime()
       if (t >= now && t <= horizon) out.push({ kind: 'registration', at: a.deadlineAt, t, app: a, what: 'Registration closes' })
     }
