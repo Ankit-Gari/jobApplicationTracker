@@ -31,7 +31,7 @@ const STEPS = [
     element: '[data-elig-panel]',
     popover: {
       title: 'It checks whether you actually qualify',
-      description: 'Every application is scored against your profile. Click “why” for the per-criterion breakdown — CGPA, board percentages, branch. Amber means something was missing, not that you passed.',
+      description: 'Every application is scored against your profile — CGPA, board percentages, branch. You are only interrupted when a cutoff rules you out, and only while adding it. The reasoning stays here if you want to look it up later.',
       side: 'left',
     },
   },

@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
-import { EligibilityBadge } from '../components/EligibilityBadge'
 import { MUTED, pillStyle, rowFor, byDeadlineAt } from '../lib/ui'
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -115,7 +114,7 @@ export default function ApplicationList({ mode }) {
             <tbody>
               {listRows.map((r, i) => (
                 <tr key={i} onClick={r.onClick} style={r.rowStyle}>
-                  <td style={{ fontWeight: 600 }}>{r.company} <EligibilityBadge compact status={r.eligibilityStatus} reasons={r.eligibilityReasons} /></td>
+                  <td style={{ fontWeight: 600 }}>{r.company}</td>
                   <td>{r.role}</td>
                   <td><span style={r.pillStyle}>{r.cell3}</span>{!isRej && r.currentStage ? <span data-stage-badge style={{ display: 'block', fontSize: 10, color: MUTED, marginTop: 2 }}>@ {r.currentStage}</span> : null}</td>
                   <td style={r.sourceCellStyle}>{r.source}</td>

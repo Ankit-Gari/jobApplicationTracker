@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useAppData } from '../state/AppDataContext'
 import { collectDeadlines, relativeTime, urgency } from '../lib/deadlines'
-import { EligibilityBadge } from './EligibilityBadge'
 import { MUTED } from '../lib/ui'
 
 /* F15 — the panel that answers "what do I need to act on". First thing on
@@ -56,7 +55,6 @@ export default function DeadlinesPanel() {
               <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 15 }}>{it.app.company}</span>
               <span style={{ fontSize: 12, color: MUTED, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.app.role}</span>
             </span>
-            <EligibilityBadge compact status={it.app.eligibilityStatus} reasons={it.app.eligibilityReasons} />
             {it.kind === 'registration' && it.app.applyPortalUrl && (
               <a href={it.app.applyPortalUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
                 className="btn btn-secondary" style={{ fontSize: 11, padding: '4px 10px', textDecoration: 'none' }}>

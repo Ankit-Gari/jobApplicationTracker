@@ -6,6 +6,7 @@ import MoneyInput from '../components/MoneyInput'
 import { blank, newId, appToDraft, draftToApp, isoToIstInput, istInputToIso } from '../lib/ui'
 import { TEMPLATE_ROUNDS, DEFAULT_SELECTED, buildStagesFromTemplate } from '../lib/stages'
 import { computeEligibility } from '../lib/eligibility'
+import { EligibilityWarning } from '../components/EligibilityNotice'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Routes:
@@ -44,6 +45,17 @@ export default function ApplicationForm() {
   const setOa = (v) => () => setState((st) => ({ draft: Object.assign({}, st.draft, { oa: v }) }))
   // Cutoffs live as numbers on the record but as text while being typed.
   const txtVal = (k) => (d[k] == null ? '' : String(d[k]))
+  const num = (v) => (v === '' || v == null ? null : Number(v))
+
+  // F11: the verdict this save would store, computed live from the cutoff
+  // fields so the intake warning can fire once they are filled in — before
+  // anything is written. Only 'not_eligible' surfaces anything.
+  const elig = computeEligibility({
+    cgpaCutoff: num(d.cgpaCutoff),
+    tenthCutoff: num(d.tenthCutoff),
+    twelfthCutoff: num(d.twelfthCutoff),
+    eligibleBranches: d.eligibleBranches || null,
+  }, profile)
 
   function onCancel() {
     setState({ draft: null })
@@ -60,7 +72,6 @@ export default function ApplicationForm() {
   function onSave() {
     // Money already arrives in storage units — MoneyInput resolves the unit
     // before it reaches the draft, so nothing is reinterpreted here.
-    const num = (v) => (v === '' || v == null ? null : Number(v))
     const dr = Object.assign(draftToApp(d), {
       cgpaCutoff: num(d.cgpaCutoff),
       tenthCutoff: num(d.tenthCutoff),
@@ -70,10 +81,10 @@ export default function ApplicationForm() {
     })
     if (!dr.company && !dr.role) { setState({ draft: null }); navigate('/dashboard'); return }
     // F11: same verdict-at-save-time rule the parse review screen follows, so
-    // a manually-entered cutoff produces a badge instead of "unknown".
-    const elig = computeEligibility(dr, profile)
-    dr.eligibilityStatus = elig.status
-    dr.eligibilityReasons = elig.reasons
+    // a manually-entered cutoff is stored resolved instead of "unknown".
+    const saved = computeEligibility(dr, profile)
+    dr.eligibilityStatus = saved.status
+    dr.eligibilityReasons = saved.reasons
     if (dr.id) {
       const existing = state.apps.find((a) => a.id === dr.id)
       setState((st) => ({ apps: st.apps.map((a) => (a.id === dr.id ? Object.assign({}, a, dr) : a)), selId: dr.id, draft: null }))
@@ -217,6 +228,11 @@ export default function ApplicationForm() {
           <label>Notes — recruiter name, questions asked, referral contact, anything</label>
           <textarea className="input" value={d.notes} onChange={setD('notes')} style={{ minHeight: 120 }} />
         </div>
+
+        {/* Fires once the cutoffs are filled in, right where the save happens.
+            A warning, not a gate — the save button beside it always works. */}
+        <EligibilityWarning status={elig.status} reasons={elig.reasons} onProceed={onSave}
+          proceedLabel={d.id ? 'Save it anyway' : 'Add it anyway'} />
 
         <div style={{ display: 'flex', gap: 10, paddingTop: 4, borderTop: '2px solid var(--color-divider)' }}>
           <button className="btn btn-primary" onClick={onSave} style={{ marginTop: 14 }}>{d.id ? 'Save changes' : 'Save application'}</button>

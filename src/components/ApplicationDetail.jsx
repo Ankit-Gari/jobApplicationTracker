@@ -4,7 +4,7 @@ import { useAppData } from '../state/AppDataContext'
 import { fmtAt, fmtAtTime, pillStyle, appToDraft, formatCtc, formatInHand, formatStipend, isoToIstInput, istInputToIso } from '../lib/ui'
 import { newStage, withStatus } from '../lib/stages'
 import { findScheduleViolations, blockingViolations, violationsFor } from '../lib/scheduling'
-import { EligibilityPanel } from './EligibilityBadge'
+import { EligibilityReasons } from './EligibilityNotice'
 import ConfirmDialog from './ConfirmDialog'
 import { askKindFor, SYNC_ASK_TEXT } from '../lib/calendarPrompt'
 
@@ -256,10 +256,6 @@ export default function ApplicationDetail({ sel, onClose }) {
         </div>
       </div>
 
-      <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--color-divider)' }}>
-        <EligibilityPanel status={sel.eligibilityStatus} reasons={sel.eligibilityReasons} />
-      </div>
-
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', borderBottom: '2px solid var(--color-divider)' }}>
         <div style={{ padding: '10px 12px 12px 18px' }}>
           <div style={{ fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'color-mix(in srgb, var(--color-text) 55%, transparent)' }}>CTC</div>
@@ -370,6 +366,12 @@ export default function ApplicationDetail({ sel, onClose }) {
               <label className="seg-opt"><input type="radio" name="oaDetail" checked={sel.oa === 'Scheduled'} onChange={() => patchApp(sel.id, { oa: 'Scheduled' })} />Scheduled</label>
               <label className="seg-opt"><input type="radio" name="oaDetail" checked={sel.oa === 'Done'} onChange={() => patchApp(sel.id, { oa: 'Done' })} />Done</label>
             </div>
+          </div>
+          {/* Eligibility, demoted. The verdict is still computed and stored on
+              every save, but it earns a text link at the foot of the panel —
+              not a badge on every card. */}
+          <div style={{ marginTop: 14 }}>
+            <EligibilityReasons status={sel.eligibilityStatus} reasons={sel.eligibilityReasons} />
           </div>
         </div>
       </div>

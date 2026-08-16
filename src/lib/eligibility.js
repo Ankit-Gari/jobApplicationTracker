@@ -65,7 +65,16 @@ export function computeEligibility(app, profile) {
   return { status, reasons }
 }
 
-/** The single line a red badge must always carry: WHICH criterion failed. */
+/** Which verdicts are worth interrupting a save over — ONLY a hard fail.
+    'borderline' and 'unknown' both mean "we could not tell", usually because
+    the profile is missing a number or the JD never stated one; warning on
+    those would fire on most saves and train the warning into wallpaper. */
+export function shouldWarnAtIntake(status) {
+  return status === 'not_eligible'
+}
+
+/** The one thing a not-eligible notice must always carry: WHICH criterion
+    failed. A bare "not eligible" is unactionable. */
 export function failingSummary(reasons) {
   const fails = (reasons || []).filter((r) => r.verdict === 'fail')
   if (!fails.length) return ''

@@ -7,6 +7,7 @@ import MoneyInput from '../components/MoneyInput'
 import { MUTED, newId, isoToIstInput, istInputToIso } from '../lib/ui'
 import { DEFAULT_SELECTED, buildStagesFromTemplate } from '../lib/stages'
 import { computeEligibility } from '../lib/eligibility'
+import { EligibilityWarning } from '../components/EligibilityNotice'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Route: /parse — F5 paste-to-parse plus the F8 review screen, as two steps
@@ -161,31 +162,34 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
     </div>
   )
 
+  const num = (v) => (v === '' || v == null ? null : Number(v))
+  const fields = {
+    company: d.company.trim(),
+    role: d.role.trim(),
+    deadlineAt: d.deadlineAt,
+    cgpaCutoff: num(d.cgpaCutoff),
+    tenthCutoff: num(d.tenthCutoff),
+    twelfthCutoff: num(d.twelfthCutoff),
+    eligibleBranches: d.branches.trim() ? d.branches.split(',').map((b) => b.trim()).filter(Boolean) : null,
+    ctc: d.ctc,
+    ctcRawText: data.ctc_raw_text ?? '',
+    stipend: d.stipend,
+    stipendRawText: data.stipend_raw_text ?? '',
+    applyPortalUrl: d.applyPortalUrl.trim(),
+    jdUrl: d.jdUrl.trim(),
+    notes: d.notes,
+    rawSourceId: result?.raw_source_id ?? null,
+  }
+  // F11: verdict computed against the current profile — stored on save, and
+  // read live here so extraction's cutoffs can raise the one-time intake
+  // warning below before anything is written.
+  const elig = computeEligibility(fields, profile)
+
   function onSave() {
     if (!d.company.trim() || !d.role.trim() || !d.deadlineAt) {
       setSaveErr('Company, role and deadline are required to save.')
       return
     }
-    const num = (v) => (v === '' || v == null ? null : Number(v))
-    const fields = {
-      company: d.company.trim(),
-      role: d.role.trim(),
-      deadlineAt: d.deadlineAt,
-      cgpaCutoff: num(d.cgpaCutoff),
-      tenthCutoff: num(d.tenthCutoff),
-      twelfthCutoff: num(d.twelfthCutoff),
-      eligibleBranches: d.branches.trim() ? d.branches.split(',').map((b) => b.trim()).filter(Boolean) : null,
-      ctc: d.ctc,
-      ctcRawText: data.ctc_raw_text ?? '',
-      stipend: d.stipend,
-      stipendRawText: data.stipend_raw_text ?? '',
-      applyPortalUrl: d.applyPortalUrl.trim(),
-      jdUrl: d.jdUrl.trim(),
-      notes: d.notes,
-      rawSourceId: result?.raw_source_id ?? null,
-    }
-    // F11: verdict computed at save time against the current profile.
-    const elig = computeEligibility(fields, profile)
     fields.eligibilityStatus = elig.status
     fields.eligibilityReasons = elig.reasons
 
@@ -285,6 +289,12 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
             </pre>
           )}
         </div>
+
+        {/* The one place eligibility interrupts: extraction has just filled in
+            the cutoffs, and they say this role is out of reach. Warning only —
+            the save button below stays live regardless. */}
+        <EligibilityWarning status={elig.status} reasons={elig.reasons} onProceed={onSave}
+          proceedLabel={reparseAppId ? 'Apply it anyway' : 'Add it anyway'} />
 
         {saveErr && <div style={{ color: 'var(--color-accent-700)', fontSize: 13 }}>{saveErr}</div>}
         <div style={{ display: 'flex', gap: 10, paddingTop: 8, borderTop: '2px solid var(--color-divider)' }}>
