@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
 import { MUTED, pillStyle, rowFor, byDeadlineAt } from '../lib/ui'
+import { APPLICATION_SORTS, DEFAULT_APPLICATION_SORT, comparatorFor } from '../lib/sorting'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Routes:
@@ -37,7 +38,10 @@ export default function ApplicationList({ mode }) {
       && (state.fSource === 'all' || a.source === state.fSource)
       && (!state.query || (a.company + ' ' + a.role).toLowerCase().indexOf(state.query.toLowerCase()) >= 0)
   })
-  list = list.slice().sort((a, b) => byDeadlineAt(a, b) * (state.sortDir === 'asc' ? 1 : -1))
+  // Sort re-orders the FILTERED set — the two compose, they never replace
+  // each other. .slice() keeps the shared state.apps array unsorted.
+  const cmp = isRej ? byDeadlineAt : comparatorFor(APPLICATION_SORTS, state.sortApps, DEFAULT_APPLICATION_SORT)
+  list = list.slice().sort(cmp)
 
   const narrow = !!state.selId
   // Selecting from the All list moves the URL; from Rejected it does not, so
@@ -58,7 +62,6 @@ export default function ApplicationList({ mode }) {
   })
 
   const colSecondaryStyle = { display: narrow ? 'none' : 'table-cell' }
-  const sortArrow = state.sortDir === 'asc' ? '↑' : '↓'
 
   return (
     <>
@@ -92,6 +95,12 @@ export default function ApplicationList({ mode }) {
                 <option value="Other">Other</option>
               </select>
             </div>
+            <div className="field" style={{ width: 210 }}>
+              <label>Sort by</label>
+              <select className="input" data-sort value={state.sortApps} onChange={(e) => setState({ sortApps: e.target.value })}>
+                {APPLICATION_SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
               <label>Search</label>
               <input className="input" placeholder="Company or role" value={state.query} onChange={(e) => setState({ query: e.target.value })} />
@@ -108,7 +117,7 @@ export default function ApplicationList({ mode }) {
                 <th>{isRej ? 'Rejected at' : 'Status'}</th>
                 <th style={colSecondaryStyle}>Source</th>
                 <th style={colSecondaryStyle}>CTC / In-hand</th>
-                <th onClick={() => setState({ sortDir: state.sortDir === 'asc' ? 'desc' : 'asc' })} style={{ cursor: 'pointer', userSelect: 'none' }}>Deadline {sortArrow}</th>
+                <th>Deadline</th>
               </tr>
             </thead>
             <tbody>

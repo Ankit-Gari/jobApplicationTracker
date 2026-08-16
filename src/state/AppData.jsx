@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { AppDataContext } from './AppDataContext'
 import { computeEligibility } from '../lib/eligibility'
+import { DEFAULT_APPLICATION_SORT } from '../lib/sorting'
 import { supabase } from '../supabaseClient'
 import {
   fetchApps, insertApp, updateAppFields, deleteApp, saveStages,
@@ -32,7 +33,9 @@ import {
 export function AppDataProvider({ children }) {
   const [state, rawSet] = useState({
     selId: null,
-    fStatus: 'all', fSource: 'all', query: '', sortDir: 'asc', apps: [], draft: null,
+    fStatus: 'all', fSource: 'all', query: '', apps: [], draft: null,
+    // List sort orders. Filters narrow the set; these only re-order it.
+    sortApps: DEFAULT_APPLICATION_SORT,
   })
   // Mirror the original this.setState merge semantics (object OR updater fn).
   const setState = (p) => rawSet((s) => Object.assign({}, s, typeof p === 'function' ? p(s) : p))
