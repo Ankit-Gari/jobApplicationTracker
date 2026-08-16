@@ -4,7 +4,7 @@ import { useAppData } from '../state/AppDataContext'
 import { parseMessage } from '../db'
 import PageHeader from '../components/PageHeader'
 import MoneyInput from '../components/MoneyInput'
-import { MUTED, newId, istDateOf, isoToIstInput, istInputToIso } from '../lib/ui'
+import { MUTED, newId, isoToIstInput, istInputToIso } from '../lib/ui'
 import { DEFAULT_SELECTED, buildStagesFromTemplate } from '../lib/stages'
 import { computeEligibility } from '../lib/eligibility'
 
@@ -171,7 +171,6 @@ function ReviewScreen({ result, rawText, sourceUrl, reparseAppId, onBack, parseE
       company: d.company.trim(),
       role: d.role.trim(),
       deadlineAt: d.deadlineAt,
-      deadline: istDateOf(d.deadlineAt),
       cgpaCutoff: num(d.cgpaCutoff),
       tenthCutoff: num(d.tenthCutoff),
       twelfthCutoff: num(d.twelfthCutoff),

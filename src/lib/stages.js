@@ -17,9 +17,11 @@ export function newStage(label, overrides = {}) {
   return {
     id: newId(),
     label,
-    date: '',
     status: 'upcoming',
+    // The round's one date. Optional — usually unknown until the company
+    // announces it. `timeConfirmed` says whether a real clock time is known.
     scheduledAt: null,
+    legacyStageDate: null,
     timeConfirmed: false,
     statusChangedAt: new Date().toISOString(),
     calendarEventId: null,

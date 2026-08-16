@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
-import { MUTED, pillStyle, rowFor } from '../lib/ui'
 import { EligibilityBadge } from '../components/EligibilityBadge'
+import { MUTED, pillStyle, rowFor, byDeadlineAt } from '../lib/ui'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Routes:
@@ -38,7 +38,7 @@ export default function ApplicationList({ mode }) {
       && (state.fSource === 'all' || a.source === state.fSource)
       && (!state.query || (a.company + ' ' + a.role).toLowerCase().indexOf(state.query.toLowerCase()) >= 0)
   })
-  list = list.slice().sort((a, b) => (a.deadline < b.deadline ? -1 : 1) * (state.sortDir === 'asc' ? 1 : -1))
+  list = list.slice().sort((a, b) => byDeadlineAt(a, b) * (state.sortDir === 'asc' ? 1 : -1))
 
   const narrow = !!state.selId
   // Selecting from the All list moves the URL; from Rejected it does not, so

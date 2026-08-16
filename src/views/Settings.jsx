@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
+import CalendarTestPanel from '../components/CalendarTestPanel'
 import { MUTED } from '../lib/ui'
 import { BRANCH_OPTIONS, CORE_FIELDS, profileCompleteness } from '../lib/profile'
 
@@ -17,7 +18,7 @@ function numOrNull(v) {
 }
 
 export default function Settings() {
-  const { profile, saveProfile, showToast, calSync, setCalendarSync, calNeedsReconnect, connectCalendar, isDemo } = useAppData()
+  const { profile, saveProfile, showToast, calSync, setCalendarSync, calNeedsReconnect, calLastError, connectCalendar, isDemo } = useAppData()
 
   const [d, setD] = useState({ rollNumber: '', cgpa: '', tenthPercent: '', twelfthPercent: '', branch: '', branchAliases: [], gradYear: '', activeBacklogs: '0' })
   const [aliasInput, setAliasInput] = useState('')
@@ -183,11 +184,25 @@ export default function Settings() {
           </span>
           {calSync && calNeedsReconnect && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 12, color: '#77500f', fontWeight: 600 }}>Calendar access has expired.</span>
+              <span style={{ fontSize: 12, color: '#77500f', fontWeight: 600 }}>
+                {calLastError?.reason === 'insufficient-scope'
+                  ? 'Signed in, but calendar permission was not granted.'
+                  : 'Calendar access has expired or was never granted.'}
+              </span>
               <button className="btn btn-secondary" style={{ fontSize: 12 }} onClick={connectCalendar}>Reconnect Google Calendar</button>
             </div>
           )}
+          {/* A non-auth failure must not masquerade as a disconnection. */}
+          {calLastError && !calNeedsReconnect && (
+            <div data-cal-error style={{ fontSize: 12, color: 'var(--color-accent-700)' }}>
+              Last calendar call failed: <code>{calLastError.reason}</code>
+              {calLastError.googleMessage ? ` — ${calLastError.googleMessage}` : ''}
+              <span style={{ display: 'block', color: MUTED }}>Not an authorisation problem; reconnecting will not help.</span>
+            </div>
+          )}
         </div>
+
+        <CalendarTestPanel />
       </div>
     </>
   )

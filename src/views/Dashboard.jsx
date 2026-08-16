@@ -8,7 +8,7 @@ import DeadlinesPanel from '../components/DeadlinesPanel'
 import MetricsPanel from '../components/MetricsPanel'
 import Walkthrough from '../components/Walkthrough'
 import { collectDeadlines, relativeTime } from '../lib/deadlines'
-import { PILL, PROPS, rowFor } from '../lib/ui'
+import { PILL, PROPS, rowFor, byDeadlineAt } from '../lib/ui'
 
 /* Route: /dashboard — the old `view: 'dashboard'`. */
 
@@ -47,7 +47,7 @@ export default function Dashboard() {
 
   const hideOffers = PROPS.hideOffersFromActive !== false
   const activeRows = active.filter((a) => !hideOffers || a.status !== 'Offer')
-    .sort((a, b) => (a.deadline < b.deadline ? -1 : 1)).map((a) => rowFor(a, state.selId, select))
+    .sort(byDeadlineAt).map((a) => rowFor(a, state.selId, select))
 
   return (
     <>

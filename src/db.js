@@ -11,13 +11,22 @@ import { supabase } from './supabaseClient'
      inhand   →  applications.in_hand
      oa       →  applications.oa_status
      action   →  applications.action
-     stage.date   → application_stages.stage_date
      stage.status 'rejected' ↔ DB 'rejected-here'
 
+   Dates — one model, one column each:
+     applications.deadline_at        the registration deadline (exactly one
+                                     per application)
+     application_stages.scheduled_at when a specific round happens
+   The legacy `applications.deadline` and `application_stages.stage_date` are
+   retired. Neither is read. `stage_date` is still carried opaquely as
+   `legacyStageDate` for one reason: saveStages persists by delete+insert, so
+   a column absent from stagesToRows would be erased on the next stage edit,
+   and these columns are being kept for post-migration verification.
+
    Money (ctc / stipend / inhand) is carried as plain numbers in the model, in
-   whatever unit the column stores. Display formatting lives in lib/ui.js. The
-   form types CTC in LPA, and that conversion happens at the draft boundary
-   (appToDraft / draftToApp), never here — this layer is unit-preserving.
+   whatever unit the column stores. Display formatting lives in lib/ui.js.
+   Both entry points use MoneyInput, which speaks absolute INR, so no unit
+   conversion happens at any boundary.
    ───────────────────────────────────────────────────────────────────────── */
 
 function parseNum(v) {
@@ -41,7 +50,6 @@ const FIELD_TO_DB = {
   ctc: (v) => ['ctc', parseNum(v)],
   inhand: (v) => ['in_hand', parseNum(v)],
   stipend: (v) => ['stipend', parseNum(v)],
-  deadline: (v) => ['deadline', v || null],
   action: (v) => ['action', v || null],
   oa: (v) => ['oa_status', v || null],
   notes: (v) => ['notes', v || null],
@@ -82,7 +90,9 @@ function stagesToRows(appId, stages) {
     id: s.id,
     application_id: appId,
     label: s.label,
-    stage_date: s.date || null,
+    // Retired column, written back verbatim so delete+insert does not erase
+    // it before it has been verified and dropped. Never read by the app.
+    stage_date: s.legacyStageDate || null,
     status: appStageStatusToDb(s.status),
     sort_order: i,
     scheduled_at: s.scheduledAt || null,
@@ -100,7 +110,8 @@ function rowToApp(row) {
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((s) => ({
-      id: s.id, label: s.label, date: s.stage_date || '', status: dbStageStatusToApp(s.status),
+      id: s.id, label: s.label, status: dbStageStatusToApp(s.status),
+      legacyStageDate: s.stage_date || null,
       scheduledAt: s.scheduled_at || null,
       timeConfirmed: !!s.time_confirmed,
       statusChangedAt: s.status_changed_at || null,
@@ -129,7 +140,6 @@ function rowToApp(row) {
     eligibilityReasons: row.eligibility_reasons || [],
     rawSourceId: row.raw_source_id || null,
     calendarEventId: row.calendar_event_id || null,
-    deadline: row.deadline || '',
     action: row.action || '',
     oa: row.oa_status || 'Not started',
     notes: row.notes || '',

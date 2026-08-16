@@ -9,7 +9,8 @@ import {
   DEMO_USER_ID, signInAsDemo,
 } from '../db'
 import {
-  CALENDAR_SCOPES, storeProviderToken, getProviderToken,
+  CALENDAR_SCOPES, CAL_DEBUG, storeProviderToken, getProviderToken,
+  markCalendarConsentPending, takeCalendarConsentPending,
   calendarEnabled as calEnabledStored, setCalendarEnabled as setCalEnabledStored,
   buildDeadlineEvent, buildStageEvent, upsertEvent, deleteEvent,
 } from '../lib/calendar'
@@ -193,24 +194,58 @@ export function AppDataProvider({ children }) {
   // ── F16 Google Calendar sync ─────────────────────────────────────────────
   const [calSync, setCalSyncState] = useState(calEnabledStored())
   const [calNeedsReconnect, setCalNeedsReconnect] = useState(false)
+  // Last non-ok result from the Calendar API, kept verbatim so the UI can
+  // show what Google actually said instead of a guess at what it meant.
+  const [calLastError, setCalLastError] = useState(null)
 
-  // Capture the short-lived Google token right after an OAuth redirect.
+  // Capture the short-lived Google token right after an OAuth redirect. Only
+  // a token returned from the calendar-consent run is usable for the Calendar
+  // API — a plain sign-in yields a scopeless one that would 403.
   useEffect(() => {
-    if (session?.provider_token) {
-      storeProviderToken(session.provider_token)
-      setCalNeedsReconnect(false)
+    // TEMPORARY — remove with CAL_DEBUG. Reports whether Supabase hands the
+    // provider tokens over at all, without ever printing them.
+    if (CAL_DEBUG && session) {
+      console.log('[cal] session after redirect', {
+        hasSession: true,
+        provider_token: session.provider_token
+          ? `present (${session.provider_token.length} chars, starts ${session.provider_token.slice(0, 12)}…)`
+          : 'ABSENT',
+        provider_refresh_token: session.provider_refresh_token
+          ? `present (${session.provider_refresh_token.length} chars)`
+          : 'ABSENT',
+        consentPendingMarker: localStorage.getItem('gcal-consent-pending') === '1',
+        cachedToken: localStorage.getItem('gcal-provider-token') || '(none)',
+      })
     }
+    if (!session?.provider_token) return
+    const granted = takeCalendarConsentPending()
+    storeProviderToken(session.provider_token, { calendar: granted })
+    if (CAL_DEBUG) console.log('[cal] token cached', { markedCalendarScoped: granted })
+    // Only a real grant clears the prompt; a scopeless token leaves it standing.
+    if (granted) setCalNeedsReconnect(false)
   }, [session])
 
-  function connectCalendar() { signInWithGoogleCalendar(CALENDAR_SCOPES) }
+  function connectCalendar() {
+    // Marked before redirecting, since the token arrives on the way back with
+    // nothing on it to say which consent run produced it.
+    markCalendarConsentPending()
+    signInWithGoogleCalendar(CALENDAR_SCOPES)
+  }
   function setCalendarSync(on) {
     setCalEnabledStored(on)
     setCalSyncState(on)
     // Enabling without a usable token → straight into the consent flow.
     if (on && !getProviderToken()) connectCalendar()
   }
+  // Only genuine token problems raise the reconnect prompt. A 403 for a
+  // disabled API or a blown quota is not an auth failure, and labelling it
+  // one sends you re-authorising against a problem consent cannot fix.
+  const NEEDS_RECONNECT = ['no-token', 'expired', 'insufficient-scope']
   function noteCalFailure(r) {
-    if (!r.ok && (r.reason === 'no-token' || r.reason === 'expired')) setCalNeedsReconnect(true)
+    if (!r.ok) {
+      setCalLastError(r.reason === 'no-token' ? null : r)
+      if (NEEDS_RECONNECT.includes(r.reason)) setCalNeedsReconnect(true)
+    } else if (r.ok && !r.gone) setCalLastError(null)
     return r
   }
 
@@ -228,15 +263,60 @@ export function AppDataProvider({ children }) {
 
   /** Event for one scheduled round — separate per stage, so editing one
       round's time never disturbs another's. */
+  // Returns the API result so the caller can report a failure. A confirmed
+  // "Yes" that quietly failed would be worse than never asking.
   async function calendarSyncStage(appId, stage) {
     const app = state.apps.find((a) => a.id === appId)
-    if (!calSync || isDemo || !app || !stage?.scheduledAt) return
+    if (!calSync || isDemo || !app || !stage?.scheduledAt) return { ok: true, skipped: true }
     try {
       const r = noteCalFailure(await upsertEvent(stage.calendarEventId, buildStageEvent(app, stage)))
       if (r.ok && r.id && r.id !== stage.calendarEventId) {
         patchStages(appId, (arr) => arr.map((s) => (s.id === stage.id ? Object.assign({}, s, { calendarEventId: r.id }) : s)))
       }
-    } catch (err) { console.error('calendarSyncStage', err) }
+      return r
+    } catch (err) {
+      console.error('calendarSyncStage', err)
+      return { ok: false, reason: err?.message || 'threw' }
+    }
+  }
+
+  /** Drop one round's event and forget its id (the date was cleared). */
+  async function calendarRemoveStage(appId, stage) {
+    if (!calSync || isDemo || !stage?.calendarEventId) return { ok: true, skipped: true }
+    try {
+      const r = noteCalFailure(await deleteEvent(stage.calendarEventId))
+      // Only forget the id once Google confirms it is gone, otherwise a
+      // failed delete would orphan the event with nothing left pointing at it.
+      if (r.ok) patchStages(appId, (arr) => arr.map((s) => (s.id === stage.id ? Object.assign({}, s, { calendarEventId: null }) : s)))
+      return r
+    } catch (err) {
+      console.error('calendarRemoveStage', err)
+      return { ok: false, reason: err?.message || 'threw' }
+    }
+  }
+
+  /* ── F16 test harness ───────────────────────────────────────────────────
+     The same pipeline calendarSyncStage runs — buildStageEvent →
+     upsertEvent → noteCalFailure — driven by an ad-hoc event instead of a
+     stored round. Byte-for-byte the same request; the only thing absent is
+     the write-back of the returned id, because there is no application row
+     to write it to. The panel holds the id in component state instead.
+
+     Shaped so buildStageEvent needs no changes: it renders
+     `[${stage.label}] ${app.company}`, so label 'Test' + the typed name
+     produces the "[Test] …" summary that makes these easy to find and
+     delete by hand. */
+  async function calendarTestUpsert(eventId, { name, scheduledAt, timeConfirmed }) {
+    if (isDemo) return { ok: false, reason: 'demo' }
+    const app = { company: name, role: 'F16 calendar sync test', eligibilityStatus: 'unknown' }
+    const payload = buildStageEvent(app, { label: 'Test', scheduledAt, timeConfirmed })
+    const r = noteCalFailure(await upsertEvent(eventId, payload))
+    return Object.assign({ payload }, r)
+  }
+
+  async function calendarTestDelete(eventId) {
+    if (isDemo) return { ok: false, reason: 'demo' }
+    return noteCalFailure(await deleteEvent(eventId))
   }
 
   /** Delete every event tied to an application (delete / withdrawal). */
@@ -275,11 +355,16 @@ export function AppDataProvider({ children }) {
   }
   // Compute the new stage array outside setState so DB persistence runs once
   // (and not twice under StrictMode's double-invoked updater).
-  const patchStages = (id, fn) => {
+  // `persist: false` updates the in-memory timeline WITHOUT writing it. That
+  // is how a chronology violation is held: the value the user typed stays on
+  // screen (silently reverting reads as the app eating input) but never
+  // reaches the database until the conflict is resolved.
+  const patchStages = (id, fn, opts) => {
     const cur = state.apps.find((a) => a.id === id)
     if (!cur) return
     const ns = fn(cur.stages.slice())
     setState((s) => ({ apps: s.apps.map((a) => (a.id === id ? Object.assign({}, a, { stages: ns }) : a)) }))
+    if (opts?.persist === false) return
     persistStages(id, ns)
   }
   function syncStatus(id, stages) {
@@ -306,8 +391,9 @@ export function AppDataProvider({ children }) {
     toast, showToast,
     tourNonce, replayTour,
     profile, saveProfile, recomputeAllEligibility,
-    calSync, setCalendarSync, calNeedsReconnect, connectCalendar,
-    calendarSyncApp, calendarSyncStage,
+    calSync, setCalendarSync, calNeedsReconnect, calLastError, connectCalendar,
+    calendarSyncApp, calendarSyncStage, calendarRemoveStage,
+    calendarTestUpsert, calendarTestDelete,
     supabaseReady: !!supabase,
     dark, setDark,
     rollNumber, rollLoaded, editingRoll, setEditingRoll, rollDraft, setRollDraft,

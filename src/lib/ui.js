@@ -72,44 +72,22 @@ export function formatInHand(inhand) {
 }
 
 /* ── form units ───────────────────────────────────────────────────────────
-   The CTC and in-hand inputs are typed in LPA ("16.23"), not rupees — both
-   fields are labelled that way in the form. Conversion happens at the two
-   draft boundaries below so the form never has to think about it and the two
-   directions cannot drift apart. Stipend is typed in whole rupees, matching
-   how it is stored.
+   Money now crosses the draft boundary UNCONVERTED: both the manual form and
+   the parse review screen use MoneyInput, which carries absolute INR and
+   makes the unit an explicit control rather than an assumption baked into a
+   field label. The old LPA-string boundary is gone — it was the mechanism
+   behind defect 6.3, where "1,00,000" typed into a field labelled LPA saved
+   silently as ₹10,00,00,00,000.
    ─────────────────────────────────────────────────────────────────────────── */
 
-function parseNum(v) {
-  if (v == null) return null
-  const s = String(v).replace(/,/g, '').trim()
-  if (s === '') return null
-  const n = Number(s)
-  return Number.isNaN(n) ? null : n
-}
-function groupIn(n) { return n == null ? '' : Number(n).toLocaleString('en-IN') }
-// rupees → the bare LPA number the input shows: 1623000 → "16.23".
-// Full precision, NOT the 2dp used for display: 2 decimals of LPA is only
-// 1000-rupee granularity, so 288600 would come back as 289000 on save.
-function toLpaInput(v) { return isNum(v) ? String(Number(v) / LAKH) : '' }
-// the typed LPA number → rupees: "16.23" → 1623000
-function fromLpaInput(v) { const n = parseNum(v); return n == null ? null : Math.round(n * LAKH) }
-
-/** App record → editable draft: CTC and in-hand in LPA, stipend grouped en-IN. */
+/** App record → editable draft. Money passes through in storage units. */
 export function appToDraft(app) {
-  return Object.assign({}, app, {
-    ctc: toLpaInput(app.ctc),
-    inhand: toLpaInput(app.inhand),
-    stipend: groupIn(app.stipend),
-  })
+  return Object.assign({}, app)
 }
 
-/** Draft → app record: everything back to the units the columns store. */
+/** Draft → app record. Inverse of appToDraft; likewise unit-preserving. */
 export function draftToApp(draft) {
-  return Object.assign({}, draft, {
-    ctc: fromLpaInput(draft.ctc),
-    inhand: fromLpaInput(draft.inhand),
-    stipend: parseNum(draft.stipend),
-  })
+  return Object.assign({}, draft)
 }
 
 /* ── IST datetime helpers (deadline_at is a timestamptz; the app thinks in
@@ -126,7 +104,8 @@ function istParts(iso) {
   return { y: g('year'), mo: g('month'), d: g('day'), h: g('hour') === '24' ? '00' : g('hour'), mi: g('minute') }
 }
 
-/** ISO → IST calendar date "YYYY-MM-DD" (for the legacy `deadline` date column). */
+/** ISO → IST calendar date "YYYY-MM-DD". The bridge between a timestamptz and
+    the date-only helpers above (fmt / daysTo), which all reason in IST. */
 export function istDateOf(iso) {
   if (!iso) return ''
   const { y, mo, d } = istParts(iso)
@@ -145,24 +124,50 @@ export function istInputToIso(v) {
   return v ? new Date(v + ':00+05:30').toISOString() : null
 }
 
+/* ── timestamptz → the date-shaped views ──────────────────────────────────
+   deadline_at and scheduled_at are the only date columns the app reads. The
+   list/table surfaces still want "13 Aug" and a days-remaining number, so
+   they go through IST rather than the browser's local zone. */
+
+/** timestamptz → "13 Aug" in IST, or "—". */
+export function fmtAt(at) { return fmt(istDateOf(at)) }
+
+/** timestamptz → "15 Aug, 11:59 PM" in IST, or "—". Used where the clock time
+    carries meaning — a registration cutoff is not a whole day. */
+export function fmtAtTime(at) {
+  if (!at) return '—'
+  const { h, mi } = istParts(at)
+  const hour = Number(h)
+  const h12 = hour % 12 === 0 ? 12 : hour % 12
+  return `${fmt(istDateOf(at))}, ${h12}:${mi} ${hour < 12 ? 'AM' : 'PM'}`
+}
+
+/** Whole IST days from today. Infinity when unset, so "no deadline" never
+    reads as urgent in the callers' `d <= 2` comparisons. */
+export function daysToAt(at) { return at ? daysTo(istDateOf(at)) : Infinity }
+
+/** Sort comparator on deadline_at, soonest first, unset last. */
+export function byDeadlineAt(a, b) {
+  if (!a.deadlineAt && !b.deadlineAt) return 0
+  if (!a.deadlineAt) return 1
+  if (!b.deadlineAt) return -1
+  return a.deadlineAt < b.deadlineAt ? -1 : a.deadlineAt > b.deadlineAt ? 1 : 0
+}
+
 let uid = 100
 // UUIDs for runtime-created rows so local ids match the Supabase primary keys
 // (falls back to a counter where crypto is unavailable).
 export function newId() { return globalThis.crypto?.randomUUID?.() || ('id-' + (++uid)) }
 
-export function mkStages(reached, rejectAt, anchor) {
-  return STAGES.map(function (label, i) {
-    let status = 'upcoming', date = ''
-    if (rejectAt != null && i === rejectAt) { status = 'rejected'; date = offset(anchor + i * 5) }
-    else if (rejectAt != null && i < rejectAt) { status = 'cleared'; date = offset(anchor + i * 5) }
-    else if (rejectAt == null && i < reached) { status = 'cleared'; date = offset(anchor + i * 5) }
-    else if (rejectAt == null && i === reached) { status = 'in-progress'; date = offset(anchor + i * 5) }
-    return { id: newId(), label: label, date: date, status: status }
-  })
-}
-
 export function blank() {
-  return { id: null, company: '', role: '', source: 'On-campus', status: 'Applied', ctc: '', inhand: '', stipend: '', deadline: offset(7), action: '', oa: 'Not started', notes: '' }
+  return {
+    id: null, company: '', role: '', source: 'On-campus', status: 'Applied',
+    // Money is absolute INR (or null) — MoneyInput's contract.
+    ctc: null, inhand: null, stipend: null,
+    deadlineAt: null, action: '', oa: 'Not started', notes: '',
+    cgpaCutoff: null, tenthCutoff: null, twelfthCutoff: null,
+    applyPortalUrl: '', jdUrl: '',
+  }
 }
 
 // Shared row shape for the dashboard's "active applications" table and the
@@ -175,7 +180,7 @@ export function currentStageLabel(a) {
 }
 
 export function rowFor(a, selId, onClick, extra) {
-  const d = daysTo(a.deadline)
+  const d = daysToAt(a.deadlineAt)
   const closed = a.status === 'Rejected' || a.status === 'Offer'
   const sel = selId === a.id
   return Object.assign({
@@ -184,7 +189,7 @@ export function rowFor(a, selId, onClick, extra) {
     currentStage: currentStageLabel(a),
     ctc: formatCtc(a.ctc, a.ctcRawText),
     money: formatCtc(a.ctc, a.ctcRawText) + ' / ' + formatInHand(a.inhand),
-    dateLabel: fmt(a.deadline),
+    dateLabel: fmtAt(a.deadlineAt),
     pillStyle: pillStyle(a.status),
     dueStyle: { fontSize: 13, whiteSpace: 'nowrap', color: !closed && d < 0 ? 'var(--color-accent-700)' : !closed && d <= 2 ? 'var(--color-accent-700)' : MUTED, fontWeight: !closed && d <= 2 ? 600 : 400 },
     rowStyle: { cursor: 'pointer', background: sel ? 'var(--color-surface)' : 'transparent', boxShadow: sel ? 'inset 3px 0 0 var(--color-accent)' : 'none' },

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAppData } from '../state/AppDataContext'
 import PageHeader from '../components/PageHeader'
-import { blank, newId, appToDraft, draftToApp } from '../lib/ui'
+import MoneyInput from '../components/MoneyInput'
+import { blank, newId, appToDraft, draftToApp, isoToIstInput, istInputToIso } from '../lib/ui'
 import { TEMPLATE_ROUNDS, DEFAULT_SELECTED, buildStagesFromTemplate } from '../lib/stages'
+import { computeEligibility } from '../lib/eligibility'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Routes:
@@ -16,7 +18,7 @@ import { TEMPLATE_ROUNDS, DEFAULT_SELECTED, buildStagesFromTemplate } from '../l
    ───────────────────────────────────────────────────────────────────────── */
 
 export default function ApplicationForm() {
-  const { state, setState, persistInsert, persistUpdate, persistDelete } = useAppData()
+  const { state, setState, persistInsert, persistUpdate, persistDelete, profile, calendarSyncApp } = useAppData()
   const navigate = useNavigate()
   const { id } = useParams()
 
@@ -37,8 +39,11 @@ export default function ApplicationForm() {
   }, [id, state.apps, state.draft]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const d = state.draft || blank()
-  const setD = (k) => (e) => { const v = e.target.value; setState((st) => ({ draft: Object.assign({}, st.draft || blank(), { [k]: v }) })) }
+  const put = (k, v) => setState((st) => ({ draft: Object.assign({}, st.draft || blank(), { [k]: v }) }))
+  const setD = (k) => (e) => put(k, e.target.value)
   const setOa = (v) => () => setState((st) => ({ draft: Object.assign({}, st.draft, { oa: v }) }))
+  // Cutoffs live as numbers on the record but as text while being typed.
+  const txtVal = (k) => (d[k] == null ? '' : String(d[k]))
 
   function onCancel() {
     setState({ draft: null })
@@ -53,20 +58,36 @@ export default function ApplicationForm() {
   }
 
   function onSave() {
-    // draftToApp converts the LPA the user typed back to absolute rupees, so
-    // "16.23" is stored as 1623000. Everything downstream — the in-memory apps
-    // array and the DB write — works in storage units from here on.
-    const dr = draftToApp(d)
+    // Money already arrives in storage units — MoneyInput resolves the unit
+    // before it reaches the draft, so nothing is reinterpreted here.
+    const num = (v) => (v === '' || v == null ? null : Number(v))
+    const dr = Object.assign(draftToApp(d), {
+      cgpaCutoff: num(d.cgpaCutoff),
+      tenthCutoff: num(d.tenthCutoff),
+      twelfthCutoff: num(d.twelfthCutoff),
+      applyPortalUrl: (d.applyPortalUrl || '').trim(),
+      jdUrl: (d.jdUrl || '').trim(),
+    })
     if (!dr.company && !dr.role) { setState({ draft: null }); navigate('/dashboard'); return }
+    // F11: same verdict-at-save-time rule the parse review screen follows, so
+    // a manually-entered cutoff produces a badge instead of "unknown".
+    const elig = computeEligibility(dr, profile)
+    dr.eligibilityStatus = elig.status
+    dr.eligibilityReasons = elig.reasons
     if (dr.id) {
+      const existing = state.apps.find((a) => a.id === dr.id)
       setState((st) => ({ apps: st.apps.map((a) => (a.id === dr.id ? Object.assign({}, a, dr) : a)), selId: dr.id, draft: null }))
       persistUpdate(dr.id, dr)
+      // F16: same sync the parse flow and the detail panel run. Without it the
+      // calendar event kept whatever deadline it was created with.
+      calendarSyncApp(Object.assign({}, existing, dr))
       navigate('/applications/' + dr.id)
       return
     }
     const created = Object.assign({}, dr, { id: newId(), stages: buildStagesFromTemplate(rounds) })
     setState((st) => ({ apps: [created].concat(st.apps), selId: created.id, draft: null }))
     persistInsert(created)
+    calendarSyncApp(created)
     navigate('/applications/' + created.id)
   }
 
@@ -110,28 +131,56 @@ export default function ApplicationForm() {
         </div>
 
         <div style={{ border: '2px solid var(--color-divider)', padding: '14px 16px' }}>
-          <div style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-accent)', marginBottom: 4 }}>Deadline / next action date</div>
+          <div style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-accent)', marginBottom: 4 }}>Registration deadline</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-            <input className="input" type="date" value={d.deadline} onChange={setD('deadline')} style={{ width: 190, minHeight: 44, fontSize: 17, fontFamily: 'var(--font-heading)', fontWeight: 800 }} />
+            <input data-deadline className="input" type="datetime-local" value={isoToIstInput(d.deadlineAt)}
+              onChange={(e) => put('deadlineAt', istInputToIso(e.target.value))}
+              style={{ width: 230, minHeight: 44, fontSize: 17, fontFamily: 'var(--font-heading)', fontWeight: 800 }} />
             <input className="input" value={d.action} onChange={setD('action')} placeholder="What happens on that date, e.g. OA window closes" style={{ flex: 1, minWidth: 220 }} />
           </div>
+          <span style={{ display: 'block', fontSize: 11, color: 'color-mix(in srgb, var(--color-text) 55%, transparent)', marginTop: 6 }}>
+            IST. When registration closes — this is what the deadlines panel counts down to. Individual round dates are set per round in the timeline.
+          </span>
         </div>
 
         <div>
           <div style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'color-mix(in srgb, var(--color-text) 60%, transparent)', marginBottom: 8 }}>Package — keep these separate</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
-            <div className="field">
-              <label>CTC (annual, LPA)</label>
-              <input className="input" value={d.ctc} onChange={setD('ctc')} placeholder="18.5" />
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
+            <MoneyInput label="CTC (annual)" annual value={d.ctc} rawText={d.ctcRawText} testid="ctc"
+              onChange={(v) => put('ctc', v)} />
+            <MoneyInput label="Base (annual)" annual value={d.inhand} testid="inhand"
+              onChange={(v) => put('inhand', v)} />
+            <MoneyInput label="Stipend (monthly)" annual={false} value={d.stipend} rawText={d.stipendRawText} testid="stipend"
+              onChange={(v) => put('stipend', v)} />
+          </div>
+        </div>
+
+        <div>
+          <div style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'color-mix(in srgb, var(--color-text) 60%, transparent)', marginBottom: 8 }}>Eligibility criteria — leave blank if not stated</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+            <div className="field" style={{ width: 120 }}>
+              <label>CGPA cutoff</label>
+              <input className="input" value={txtVal('cgpaCutoff')} onChange={setD('cgpaCutoff')} placeholder="e.g. 7" />
             </div>
-            <div className="field">
-              <label>Base(annualy, LPA)</label>
-              <input className="input" value={d.inhand} onChange={setD('inhand')} placeholder="14" />
+            <div className="field" style={{ width: 120 }}>
+              <label>10th % cutoff</label>
+              <input className="input" value={txtVal('tenthCutoff')} onChange={setD('tenthCutoff')} placeholder="e.g. 60" />
             </div>
-            <div className="field">
-              <label>Stipend (internship, ₹/mo)</label>
-              <input className="input" value={d.stipend} onChange={setD('stipend')} placeholder="60,000" />
+            <div className="field" style={{ width: 120 }}>
+              <label>12th % cutoff</label>
+              <input className="input" value={txtVal('twelfthCutoff')} onChange={setD('twelfthCutoff')} placeholder="e.g. 60" />
             </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+          <div className="field" style={{ width: 320 }}>
+            <label>Apply portal URL</label>
+            <input className="input" value={d.applyPortalUrl || ''} onChange={setD('applyPortalUrl')} placeholder="https://…" />
+          </div>
+          <div className="field" style={{ width: 320 }}>
+            <label>JD URL</label>
+            <input className="input" value={d.jdUrl || ''} onChange={setD('jdUrl')} placeholder="https://…" />
           </div>
         </div>
 
